@@ -175,3 +175,12 @@ jobs:
             docker image prune -f
 
             docker compose -f docker-compose.prod.yml ps
+
+      # Tell Bing & co. about every sitemap URL as soon as the new stack is
+      # live. The key file is served from apps/web/public/. Never fail the
+      # deploy on a search-engine ping.
+      - name: Ping IndexNow with the live sitemap
+        continue-on-error: true
+        env:
+          SITE_URL: ${{ env.SITE_URL }}
+        run: node apps/web/scripts/indexnow.mjs

@@ -438,7 +438,7 @@ export const docPages: DocPage[] = [
     slug: "quickstart",
     title: "Quickstart",
     description:
-      "Create an API key and validate your first IBAN in under five minutes.",
+      "Create a FinCode API key, make your first authenticated request and validate an IBAN in under five minutes, with a copy-paste curl example.",
     group: "getting-started",
     sections: [
       {
@@ -491,7 +491,7 @@ export const docPages: DocPage[] = [
   {
     slug: "authentication",
     title: "Authentication",
-    description: "API keys, Bearer authentication and key rotation.",
+    description: "How FinCode API authentication works: creating API keys, Bearer token headers, keeping keys out of client-side code and rotating keys without downtime.",
     group: "getting-started",
     sections: [
       {
@@ -529,7 +529,7 @@ export const docPages: DocPage[] = [
   {
     slug: "errors",
     title: "Errors",
-    description: "The unified error envelope and error codes.",
+    description: "The unified FinCode error envelope: HTTP status codes, machine-readable error codes, validation details and how to handle each failure in your integration.",
     group: "getting-started",
     sections: [
       {
@@ -576,7 +576,7 @@ export const docPages: DocPage[] = [
   {
     slug: "rate-limits",
     title: "Rate limits",
-    description: "Request quotas, rate limit headers and backoff behavior.",
+    description: "Request quotas per plan, the rate limit headers returned with every response, and the retry and backoff behavior to implement when you hit a 429.",
     group: "getting-started",
     sections: [
       {
@@ -767,7 +767,7 @@ export const docPages: DocPage[] = [
   {
     slug: "banks",
     title: "Bank directory API",
-    description: "Search, list and inspect financial institutions.",
+    description: "Search, list and inspect financial institutions: filter by country and identifier type, fetch a bank by slug with its identifiers, and page through branch data.",
     group: "endpoints",
     sections: [
       {
@@ -837,7 +837,7 @@ GET ${API}/banks/{id}/branches`,
   {
     slug: "countries",
     title: "Country API",
-    description: "Country reference data and per-country IBAN formats.",
+    description: "Country reference data for every supported market: names, currencies, IBAN participation and the per-country IBAN length, structure and BBAN format rules.",
     group: "endpoints",
     sections: [
       {
@@ -888,7 +888,7 @@ GET ${API}/countries/{code}/iban-format`,
   {
     slug: "lookup",
     title: "Universal lookup",
-    description: "Detect and resolve any identifier type with one endpoint.",
+    description: "Detect and resolve any identifier type with one endpoint: pass an IBAN, SWIFT/BIC, routing number, sort code, BSB, IFSC, CNAPS or BIN and get the match.",
     group: "endpoints",
     sections: [
       {
@@ -946,7 +946,7 @@ GET ${API}/countries/{code}/iban-format`,
   {
     slug: "api-reference",
     title: "API reference",
-    description: "Every V1 endpoint at a glance.",
+    description: "Every FinCode V1 endpoint at a glance: methods, paths, authentication requirements and plan availability, with links to the detailed per-endpoint documentation.",
     group: "reference",
     sections: [
       {
@@ -1025,7 +1025,7 @@ GET ${API}/countries/{code}/iban-format`,
     slug: "sdks",
     title: "SDKs & client libraries",
     description:
-      "Official client libraries for Python, Java, Go and PHP, plus a zero-dependency TypeScript client — Bearer authentication, per-attempt timeouts, retries and typed errors built in.",
+      "Official client libraries for Python, Java, Go and PHP plus a zero-dependency TypeScript client, with Bearer auth, timeouts, retries and typed errors built in.",
     group: "reference",
     sections: [
       {
@@ -1342,7 +1342,7 @@ do {
     slug: "mcp-server",
     title: "MCP server for AI coding tools",
     description:
-      "Expose the FinCode directory to Cursor, Claude Code and Claude Desktop over the Model Context Protocol: bank code lookups, IBAN validation and institution search straight from the assistant.",
+      "Expose the FinCode directory to Cursor, Claude Code and Claude Desktop over MCP: bank code lookups, IBAN validation and institution search from the assistant.",
     group: "reference",
     sections: [
       {
@@ -1486,7 +1486,7 @@ node dist/index.js`,
   {
     slug: "changelog",
     title: "Changelog",
-    description: "Release history of the FinCode API.",
+    description: "Release history of the FinCode API: new endpoints, identifier coverage expansions, data refreshes and breaking changes, listed newest first with release dates.",
     group: "reference",
     sections: [
       {
