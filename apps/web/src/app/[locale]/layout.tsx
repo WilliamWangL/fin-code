@@ -25,7 +25,9 @@ const geistMono = Geist_Mono({
 });
 
 export function generateStaticParams() {
-  return routing.locales.map((locale) => ({ locale }));
+  // Prerender only the mainstream locales; the long-tail UI locales render
+  // on demand (ISR) so the build does not multiply by every locale.
+  return siteConfig.sitemapLocales.map((locale) => ({ locale }));
 }
 
 export async function generateMetadata({

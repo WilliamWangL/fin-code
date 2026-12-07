@@ -1,6 +1,7 @@
 import { docPages } from "@/lib/docs";
 import { guideSlugs } from "@/lib/guides";
 import { buildUrlset, xmlResponse } from "@/lib/sitemap";
+import { siteConfig } from "@/lib/site";
 
 export const dynamic = "force-static";
 
@@ -31,7 +32,9 @@ const STATIC_PATHS = [
 
 export function GET() {
   const entries = [
-    ...STATIC_PATHS,
+    // Main pages are submitted in every site locale; the long-tail languages
+    // only enter the sitemap through these key pages.
+    ...STATIC_PATHS.map((page) => ({ ...page, locales: siteConfig.locales })),
     ...guideSlugs.map((slug) => ({
       path: `/guides/${slug}`,
       priority: 0.7,

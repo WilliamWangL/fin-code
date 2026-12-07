@@ -42,8 +42,20 @@ const sdkPromises = new Map<string, Promise<PayPalSdk>>();
 /**
  * PayPal locale codes for the site locales. Without the locale parameter the
  * SDK follows the browser language instead (Chinese buttons on the /en site).
+ * Locales PayPal does not support (ko, vi) fall back to en_US.
  */
-const SDK_LOCALES: Record<string, string> = { en: "en_US", zh: "zh_CN" };
+const SDK_LOCALES: Record<string, string> = {
+  en: "en_US",
+  zh: "zh_CN",
+  ru: "ru_RU",
+  fr: "fr_FR",
+  pt: "pt_BR",
+  es: "es_ES",
+  de: "de_DE",
+  ja: "ja_JP",
+  id: "id_ID",
+  th: "th_TH",
+};
 
 export function loadPayPalSdk(clientId: string, sandbox = false, locale = "en"): Promise<PayPalSdk> {
   if (typeof window === "undefined") {

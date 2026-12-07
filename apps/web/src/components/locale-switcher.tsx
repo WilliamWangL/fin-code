@@ -4,8 +4,7 @@ import { Languages } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-
-import { cn } from "@/lib/utils";
+import { localeNames } from "@/lib/site";
 
 export function LocaleSwitcher() {
   const t = useTranslations("common");
@@ -13,29 +12,25 @@ export function LocaleSwitcher() {
   const router = useRouter();
   const pathname = usePathname();
 
+  // A native select keeps the 12 locales usable on narrow headers where a
+  // button group would overflow; options show the native language names.
   return (
-    <div
-      className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5"
-      role="group"
-      aria-label={t("language")}
-    >
-      <Languages className="mx-1 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-      {routing.locales.map((code) => (
-        <button
-          key={code}
-          type="button"
-          onClick={() => router.replace(pathname, { locale: code })}
-          aria-current={locale === code}
-          className={cn(
-            "rounded-md px-2 py-1 text-xs font-medium uppercase transition-colors",
-            locale === code
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {code}
-        </button>
-      ))}
-    </div>
+    <label className="flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-card p-0.5 pl-1.5">
+      <Languages className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      <select
+        aria-label={t("language")}
+        value={locale}
+        onChange={(event) =>
+          router.replace(pathname, { locale: event.target.value })
+        }
+        className="cursor-pointer rounded-md bg-transparent py-1 pr-1 text-xs font-medium text-foreground outline-none"
+      >
+        {routing.locales.map((code) => (
+          <option key={code} value={code} className="bg-card text-foreground">
+            {localeNames[code] ?? code}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

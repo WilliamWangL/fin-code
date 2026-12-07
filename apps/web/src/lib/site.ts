@@ -9,9 +9,42 @@ export const siteConfig = {
   paypalClientId: process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ?? "",
   // GA4 measurement id for the gtag.js tag rendered in the locale layout.
   googleAnalyticsId: "G-1XRVXLMRD8",
-  locales: ["en", "zh"] as const,
+  locales: [
+    "en",
+    "zh",
+    "ru",
+    "fr",
+    "pt",
+    "es",
+    "de",
+    "ja",
+    "ko",
+    "vi",
+    "id",
+    "th",
+  ] as const,
+  // Mainstream locales: prerendered at build time and submitted to search
+  // engines with the full page inventory. The long-tail locales render on
+  // demand (ISR) and only their main pages enter the sitemaps.
+  sitemapLocales: ["en", "zh"] as const,
   defaultLocale: "en",
 } as const;
+
+/** Native display names for the locale switcher. */
+export const localeNames: Record<string, string> = {
+  en: "English",
+  zh: "中文",
+  ru: "Русский",
+  fr: "Français",
+  pt: "Português",
+  es: "Español",
+  de: "Deutsch",
+  ja: "日本語",
+  ko: "한국어",
+  vi: "Tiếng Việt",
+  id: "Bahasa Indonesia",
+  th: "ไทย",
+};
 
 /**
  * Build locale-aware alternates (hreflang + canonical) for a page path.
@@ -19,12 +52,14 @@ export const siteConfig = {
  */
 export function alternatesFor(locale: string, path: string) {
   const clean = path.startsWith("/") ? path : `/${path}`;
+  const suffix = clean === "/" ? "" : clean;
+  const languages: Record<string, string> = {};
+  for (const alt of siteConfig.locales) {
+    languages[alt] = `/${alt}${suffix}`;
+  }
+  languages["x-default"] = `/${siteConfig.defaultLocale}${suffix}`;
   return {
-    canonical: `/${locale}${clean === "/" ? "" : clean}`,
-    languages: {
-      en: `/en${clean === "/" ? "" : clean}`,
-      zh: `/zh${clean === "/" ? "" : clean}`,
-      "x-default": `/en${clean === "/" ? "" : clean}`,
-    } as Record<string, string>,
+    canonical: `/${locale}${suffix}`,
+    languages,
   };
 }
