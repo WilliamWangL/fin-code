@@ -21,6 +21,12 @@ export interface SitemapEntry {
   lastmod?: string;
   changefreq?: "daily" | "weekly" | "monthly" | "yearly";
   priority?: number;
+  /**
+   * Locales to emit for this entry. Defaults to the mainstream set
+   * (siteConfig.sitemapLocales); main pages pass all site locales so the
+   * long-tail languages are submitted for their key pages only.
+   */
+  locales?: readonly string[];
 }
 
 function localeUrl(locale: string, path: string): string {
@@ -30,14 +36,16 @@ function localeUrl(locale: string, path: string): string {
 
 /**
  * Build a urlset with hreflang alternates: every entry is emitted once per
- * locale, each carrying xhtml:link alternates for all locales plus
- * x-default.
+ * locale in `entry.locales` (defaulting to the mainstream set), each carrying
+ * xhtml:link alternates for those locales plus x-default. Directory detail
+ * pages stay mainstream-only; main pages opt in to all site locales.
  */
 export function buildUrlset(entries: SitemapEntry[]): string {
-  const urls = entries.flatMap((entry) =>
-    routing.locales.map((locale) => {
+  const urls = entries.flatMap((entry) => {
+    const locales = entry.locales ?? siteConfig.sitemapLocales;
+    return locales.map((locale) => {
       const alternates = [
-        ...routing.locales.map((alt) => ({
+        ...locales.map((alt) => ({
           hreflang: alt,
           href: localeUrl(alt, entry.path),
         })),
@@ -60,8 +68,8 @@ ${alternates
   .join("\n")}
 ${extras}
   </url>`;
-    }),
-  );
+    });
+  });
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="${XHTML_NS}">
