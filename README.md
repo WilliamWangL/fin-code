@@ -4,6 +4,7 @@
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-black)](apps/web/package.json)
 [![License](https://img.shields.io/badge/license-source--available-lightgrey)](LICENSE)
 
+
 Look up and validate bank identifiers from a single REST API: **IBAN**, **SWIFT/BIC**,
 **IFSC**, **CNAPS**, **UK/IE sort codes**, **Australian BSB**, **US ABA routing numbers**
 and **card BINs**. Every response is the same JSON envelope, and identifier lookups work
