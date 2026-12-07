@@ -1,5 +1,4 @@
 # FinCode — Global Financial Data API
-
 [![CI](https://github.com/WilliamWangL/fin-code/actions/workflows/ci.yml/badge.svg)](https://github.com/WilliamWangL/fin-code/actions/workflows/ci.yml)
 [![Java 21](https://img.shields.io/badge/Java-21-orange)](apps/api/pom.xml)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-black)](apps/web/package.json)
