@@ -1,13 +1,14 @@
 "use client";
 
 import { CheckCircle2, Info, XCircle } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "@/i18n/navigation";
+import { localizedInstitutionName } from "@/lib/entity-names";
 import { siteConfig } from "@/lib/site";
 
 /** Payload of GET /v1/sort-code/{code} — field names mirror the API response. */
@@ -46,6 +47,7 @@ const SORT_CODE_PATTERN = /^\d{6}$/;
  */
 export function SortCodeLookup() {
   const t = useTranslations("tool");
+  const locale = useLocale();
   const [value, setValue] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [state, setState] = useState<LookupState>({ status: "idle" });
@@ -96,8 +98,15 @@ export function SortCodeLookup() {
             ? t("sortCodeLookupError")
             : null;
 
-  const bankName = (data: SortCodeData) =>
-    data.bank?.short_name || data.bank?.name_en || data.bank?.name_local || null;
+  const bankName = (data: SortCodeData) => {
+    if (!data.bank) return null;
+    const localized = localizedInstitutionName(locale, {
+      nameEn: data.bank.name_en ?? "",
+      nameLocal: data.bank.name_local,
+    });
+    if (localized && localized !== data.bank.name_en) return localized;
+    return data.bank.short_name || data.bank.name_en || data.bank.name_local || null;
+  };
 
   return (
     <section aria-labelledby="sort-code-lookup-title" className="mt-10 rounded-xl border border-border bg-card p-6">

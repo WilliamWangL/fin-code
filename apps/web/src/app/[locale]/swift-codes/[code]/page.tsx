@@ -80,6 +80,7 @@ export async function generateMetadata({
     code: formatIdentifier(config.type, live.swift_code),
     bankName: live.bank.name_en,
     shortName: live.bank.short_name,
+    nameLocal: live.bank.name_local,
     country: live.bank.country,
   });
 }

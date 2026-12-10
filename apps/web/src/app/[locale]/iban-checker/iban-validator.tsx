@@ -1,13 +1,14 @@
 "use client";
 
 import { CheckCircle2, Info, Landmark, XCircle } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { CheckItem } from "@/components/check-item";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { localizedCountryName, localizedInstitutionName } from "@/lib/entity-names";
 import { siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { validateIban } from "@/lib/iban";
@@ -35,6 +36,7 @@ type BankLookupState =
 
 export function IbanValidator() {
   const t = useTranslations("tool");
+  const locale = useLocale();
   const [value, setValue] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
@@ -251,13 +253,24 @@ export function IbanValidator() {
           {bankState.status === "found" &&
             (() => {
               const bank = bankState.bank;
+              const bankName = bank.bank
+                ? localizedInstitutionName(locale, {
+                    nameEn: bank.bank.name_en ?? "",
+                    nameLocal: bank.bank.name_local,
+                  }) || null
+                : null;
               const rows = [
                 {
                   label: t("ibanBankName"),
-                  value: bank.bank?.name_en ?? bank.bank?.name_local ?? null,
+                  value: bankName ?? bank.bank?.name_local ?? null,
                 },
                 { label: t("ibanBankCity"), value: bank.city },
-                { label: t("ibanBankCountry"), value: bank.bank?.country },
+                {
+                  label: t("ibanBankCountry"),
+                  value: bank.bank?.country
+                    ? localizedCountryName(locale, bank.bank.country, bank.bank.country)
+                    : null,
+                },
               ].filter((row) => row.value !== null && row.value !== "");
               if (rows.length === 0) {
                 return <p className="mt-3 text-sm text-muted-foreground">{t("ibanBankNotFound")}</p>;

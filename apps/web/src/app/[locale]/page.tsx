@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { countryByIso2, datasetStats, institutions } from "@/lib/data";
+import { localizedCountryName, localizedInstitutionName } from "@/lib/entity-names";
 import { alternatesFor, siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -231,19 +232,23 @@ export default async function HomePage({
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {featuredBanks.map((bank) => {
             const country = countryByIso2[bank.country];
+            const displayName = localizedInstitutionName(locale, bank);
+            const countryName = country
+              ? localizedCountryName(locale, country.iso2, country.nameEn)
+              : bank.country;
             return (
               <Link key={bank.slug} href={`/banks/${bank.slug}`} className="group">
                 <Card className="h-full transition-all group-hover:shadow-md">
                   <CardHeader>
                     <div className="flex items-center justify-between gap-3">
-                      <CardTitle>{bank.shortName}</CardTitle>
+                      <CardTitle>{displayName !== bank.nameEn ? displayName : bank.shortName}</CardTitle>
                       <Badge variant="outline">{bank.country}</Badge>
                     </div>
                     <CardDescription className="line-clamp-1">{bank.nameEn}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <p className="text-xs text-muted-foreground">
-                      {country?.nameEn} · {bank.identifiers.length}{" "}
+                      {countryName} · {bank.identifiers.length}{" "}
                       {t("banks.identifiersCount", { count: bank.identifiers.length }).toLowerCase()}
                     </p>
                   </CardContent>

@@ -1,13 +1,14 @@
 "use client";
 
 import { CheckCircle2, Info, XCircle } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "@/i18n/navigation";
+import { localizedInstitutionName } from "@/lib/entity-names";
 import { lookupConfigs, type LookupType } from "@/lib/lookup";
 import { siteConfig } from "@/lib/site";
 
@@ -59,6 +60,7 @@ type LookupState =
  */
 export function IdentifierLookup({ type }: { type: LookupType }) {
   const t = useTranslations("tool");
+  const locale = useLocale();
   const config = lookupConfigs[type];
   const [value, setValue] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
@@ -110,9 +112,20 @@ export function IdentifierLookup({ type }: { type: LookupType }) {
             ? t("lookupError")
             : null;
 
+  // A resolved local name (overlay or Han nameLocal) wins when it differs
+  // from the English export; otherwise keep the short-name-first display.
+  const bankDisplayName = (bank: LookupBank | null): string | null => {
+    if (!bank) return null;
+    const localized = localizedInstitutionName(locale, {
+      nameEn: bank.name_en ?? "",
+      nameLocal: bank.name_local,
+    });
+    if (localized && localized !== bank.name_en) return localized;
+    return bank.short_name || bank.name_en || bank.name_local || null;
+  };
+
   const buildRows = (data: LookupPayload) => {
-    const bankName =
-      data.bank?.short_name || data.bank?.name_en || data.bank?.name_local || null;
+    const bankName = bankDisplayName(data.bank);
     const rows: Array<{ label: string; value: string | null }> = [
       { label: t("lookupBankLabel"), value: bankName },
     ];
@@ -209,8 +222,7 @@ export function IdentifierLookup({ type }: { type: LookupType }) {
           const raw = data[config.valueKey as keyof LookupPayload];
           const code = typeof raw === "string" && raw ? raw : config.normalize(submitted ?? "");
           const display = data.formatted ?? code;
-          const bankName =
-            data.bank?.short_name || data.bank?.name_en || data.bank?.name_local || null;
+          const bankName = bankDisplayName(data.bank);
           const rows = buildRows(data);
 
           return (

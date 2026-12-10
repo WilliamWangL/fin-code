@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { localizedCountryName, localizedInstitutionName } from "@/lib/entity-names";
 import { siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -188,15 +189,19 @@ export function BinChecker() {
             { key: "binEea", value: data.is_eea },
             { key: "binSepa", value: data.is_sepa },
           ] as const;
+          const countryDisplay = data.country
+            ? data.country_iso2
+              ? `${localizedCountryName(locale, data.country_iso2, data.country)} (${data.country_iso2})`
+              : data.country
+            : null;
+          const issuerDisplay = data.issuer
+            ? localizedInstitutionName(locale, { nameEn: data.issuer })
+            : null;
           const rows = [
-            { label: t("binIssuer"), value: data.issuer },
+            { label: t("binIssuer"), value: issuerDisplay },
             {
               label: t("binCountry"),
-              value: data.country
-                ? data.country_iso2
-                  ? `${data.country} (${data.country_iso2})`
-                  : data.country
-                : null,
+              value: countryDisplay,
             },
             { label: t("binBrand"), value: data.brand },
             { label: t("binType"), value: cardType(data.type) },

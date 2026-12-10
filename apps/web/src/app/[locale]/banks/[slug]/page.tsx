@@ -34,6 +34,7 @@ import {
   type InstitutionType,
 } from "@/lib/data/types";
 import { identifierTypeLabel } from "@/lib/directory";
+import { localizedCountryName, localizedInstitutionName } from "@/lib/entity-names";
 import { decodeSlug, fetchBankBranches, fetchBankBySlug, type ApiBranch } from "@/lib/directory-api";
 import { readBranchSnapshot, SSR_BRANCH_ROWS } from "@/lib/branch-snapshot";
 import { sourceById } from "@/lib/data/sources";
@@ -76,14 +77,19 @@ export async function generateMetadata({
   const countryIso2 = institution?.country ?? live?.country;
   if (!nameEn || !countryIso2) return {};
   const country = countryByIso2[countryIso2];
+  const localName = localizedInstitutionName(locale, {
+    slug,
+    nameEn,
+    nameLocal: institution?.nameLocal ?? live?.name_local,
+  });
   return {
     title: fitTitleWithBank(
       (name) => t("bankMetaTitle", { bank: name }),
-      nameEn,
+      localName !== nameEn ? localName : nameEn,
     ),
     description: t("bankMetaDescription", {
-      bank: nameEn,
-      country: country?.nameEn ?? countryIso2,
+      bank: localName,
+      country: localizedCountryName(locale, countryIso2, country?.nameEn ?? countryIso2),
     }),
     alternates: alternatesFor(locale, `/banks/${slug}`),
     ...(isLongTailSlug(slug)
@@ -199,9 +205,13 @@ export default async function BankDetailPage({
     identifiers: [],
     branches: [],
   };
+  const bankName = localizedInstitutionName(locale, view);
   // Never renders blank: the page title, breadcrumb and structured data all
   // key off it, and an empty label breaks the BreadcrumbList rich result.
-  const displayName = firstNonBlank(view.shortName, view.nameEn, view.nameLocal, view.slug);
+  const displayName =
+    bankName !== view.nameEn
+      ? bankName
+      : firstNonBlank(view.shortName, view.nameEn, view.nameLocal, view.slug);
   const liveIdentifiers: Identifier[] | null = liveDetail
     ? liveDetail.identifiers.map((item) => ({
         type: item.type as Identifier["type"],
@@ -214,6 +224,9 @@ export default async function BankDetailPage({
   const identifiers = liveIdentifiers ?? view.identifiers;
 
   const country = countryByIso2[view.country];
+  const countryName = country
+    ? localizedCountryName(locale, country.iso2, country.nameEn)
+    : view.country;
   const headOffice = view.branches[0];
   const websiteHost = hostnameOf(view.website);
   const branchCount = liveDetail ? liveDetail.branch_count : branchCountOf(view);
@@ -283,7 +296,7 @@ export default async function BankDetailPage({
       answer: t("faqBranchesA", {
         bank: displayName,
         count: branchCount,
-        country: country?.nameEn ?? view.country,
+        country: countryName,
       }),
     },
     ...(headOffice
@@ -307,7 +320,7 @@ export default async function BankDetailPage({
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <PageHeader
-        title={view.nameEn}
+        title={bankName}
         description={
           view.legalName !== view.nameEn ? view.legalName : undefined
         }
@@ -347,7 +360,7 @@ export default async function BankDetailPage({
                     href={`/countries/${view.country}`}
                     className="text-primary hover:underline"
                   >
-                    {country?.nameEn ?? view.country} ({view.country})
+                    {countryName} ({view.country})
                   </Link>
                 </dd>
               </div>
@@ -421,7 +434,7 @@ export default async function BankDetailPage({
                       href={`/iban/${country.iso2}`}
                       className="text-sm font-medium text-primary hover:underline"
                     >
-                      {country.nameEn}
+                      {countryName}
                     </Link>
                   </dd>
                 </div>
@@ -595,7 +608,7 @@ export default async function BankDetailPage({
       {related.length > 0 && country && (
         <section aria-labelledby="related-banks" className="mt-10">
           <h2 id="related-banks" className="text-xl font-semibold tracking-tight">
-            {common("relatedBanks", { country: country.nameEn })}
+            {common("relatedBanks", { country: countryName })}
           </h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {related.map((candidate) => {
@@ -612,7 +625,7 @@ export default async function BankDetailPage({
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">
-                        {candidate.nameEn}
+                        {localizedInstitutionName(locale, candidate)}
                       </span>
                       <span className="block truncate font-mono text-xs text-muted-foreground">
                         {swift ? formatIdentifier(swift.type, swift.value) : candidate.shortName}
@@ -667,10 +680,10 @@ export default async function BankDetailPage({
         data={{
           "@context": "https://schema.org",
           "@type": "WebPage",
-          name: view.nameEn,
+          name: bankName,
           description: t("bankMetaDescription", {
-            bank: view.nameEn,
-            country: country?.nameEn ?? view.country,
+            bank: bankName,
+            country: countryName,
           }),
           inLanguage: locale,
           isPartOf: { "@type": "WebSite", name: siteConfig.name, url: siteConfig.url },
@@ -680,14 +693,14 @@ export default async function BankDetailPage({
         data={{
           "@context": "https://schema.org",
           "@type": "BankOrCreditUnion",
-          name: view.nameEn,
+          name: bankName,
           legalName: view.legalName,
           ...(view.nameLocal ? { alternateName: view.nameLocal } : {}),
           // Percent-encode the slug segment so the structured-data URL
           // matches the canonical link (CJK slugs arrive raw here).
           url: `${siteConfig.url}/${locale}/banks/${encodeURIComponent(view.slug)}`,
           ...(view.website ? { sameAs: [view.website] } : {}),
-          ...(country ? { areaServed: country.nameEn } : {}),
+          ...(country ? { areaServed: countryName } : {}),
           ...(headOffice?.city
             ? {
                 address: {

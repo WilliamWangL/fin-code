@@ -33,6 +33,7 @@ import {
   institutions,
 } from "@/lib/data";
 import type { Segment } from "@/lib/data/types";
+import { localizedCountryName, localizedInstitutionName } from "@/lib/entity-names";
 import { alternatesFor, siteConfig } from "@/lib/site";
 import { breadcrumbListJsonLd } from "@/lib/structured-data";
 
@@ -52,13 +53,14 @@ export async function generateMetadata({
   if (!country) return {};
   const t = await getTranslations({ locale, namespace: "ibanCountry" });
   const format = ibanFormatByCountry[country.iso2];
+  const countryName = localizedCountryName(locale, country.iso2, country.nameEn);
   return {
     title: format
-      ? t("metaTitle", { country: country.nameEn })
-      : t("ibanNotSupported", { country: country.nameEn }),
+      ? t("metaTitle", { country: countryName })
+      : t("ibanNotSupported", { country: countryName }),
     description: format
-      ? t("metaDescription", { country: country.nameEn })
-      : t("ibanNotSupportedBody", { country: country.nameEn }),
+      ? t("metaDescription", { country: countryName })
+      : t("ibanNotSupportedBody", { country: countryName }),
     alternates: alternatesFor(locale, `/iban/${country.iso2}`),
   };
 }
@@ -79,11 +81,12 @@ export default async function IbanCountryPage({
   const common = await getTranslations({ locale, namespace: "common" });
   const tool = await getTranslations({ locale, namespace: "tool" });
   const format = ibanFormatByCountry[country.iso2];
+  const countryName = localizedCountryName(locale, country.iso2, country.nameEn);
 
   const breadcrumbs: BreadcrumbItem[] = [
     { label: common("breadcrumbHome"), href: "/" },
     { label: tool("ibanCheckerTitle"), href: "/iban-checker" },
-    { label: country.nameEn, href: `/countries/${country.iso2}` },
+    { label: countryName, href: `/countries/${country.iso2}` },
   ];
 
   const segmentRows: { label: string; segment: Segment }[] = format
@@ -108,14 +111,14 @@ export default async function IbanCountryPage({
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <PageHeader
-        title={t("title", { country: country.nameEn })}
-        description={format ? t("subtitle") : t("ibanNotSupportedBody", { country: country.nameEn })}
+        title={t("title", { country: countryName })}
+        description={format ? t("subtitle") : t("ibanNotSupportedBody", { country: countryName })}
         breadcrumbs={breadcrumbs}
         badge={
           format ? (
             <Badge variant="success">{t("ibanSupported")}</Badge>
           ) : (
-            <Badge variant="outline">{t("ibanNotSupported", { country: country.nameEn })}</Badge>
+            <Badge variant="outline">{t("ibanNotSupported", { country: countryName })}</Badge>
           )
         }
       />
@@ -187,7 +190,7 @@ export default async function IbanCountryPage({
               {format.example && (
                 <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-sm font-semibold">{t("validateTitle", { country: country.nameEn })}</p>
+                    <p className="text-sm font-semibold">{t("validateTitle", { country: countryName })}</p>
                     <p className="mt-0.5 text-sm text-muted-foreground">{t("validateBody")}</p>
                   </div>
                   <Link
@@ -203,11 +206,11 @@ export default async function IbanCountryPage({
         ) : (
           <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle>{t("ibanNotSupported", { country: country.nameEn })}</CardTitle>
+              <CardTitle>{t("ibanNotSupported", { country: countryName })}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                {t("ibanNotSupportedBody", { country: country.nameEn })}
+                {t("ibanNotSupportedBody", { country: countryName })}
               </p>
               {country.localIdentifierType && (
                 <p className="mt-4 text-sm">
@@ -226,7 +229,7 @@ export default async function IbanCountryPage({
         {/* ── Country summary ─────────────────────────────────────────── */}
         <Card>
           <CardHeader>
-            <CardTitle>{country.nameEn}</CardTitle>
+            <CardTitle>{countryName}</CardTitle>
             <CardDescription>{country.nameLocal}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -243,7 +246,7 @@ export default async function IbanCountryPage({
                 </dt>
                 <dd className="mt-0.5">
                   <Link href={`/countries/${country.iso2}`} className="font-medium text-primary hover:underline">
-                    {country.nameEn}
+                    {countryName}
                   </Link>
                 </dd>
               </div>
@@ -252,7 +255,7 @@ export default async function IbanCountryPage({
                   {common("type")}
                 </dt>
                 <dd className="mt-0.5 font-medium">
-                  {format ? `${t("ibanSupported")} · ${format.length}` : t("ibanNotSupported", { country: country.nameEn })}
+                  {format ? `${t("ibanSupported")} · ${format.length}` : t("ibanNotSupported", { country: countryName })}
                 </dd>
               </div>
             </dl>
@@ -264,7 +267,7 @@ export default async function IbanCountryPage({
       {localBanks.length > 0 && (
         <section aria-labelledby="iban-country-banks" className="mt-10">
           <h2 id="iban-country-banks" className="text-xl font-semibold tracking-tight">
-            {t("banksTitle", { country: country.nameEn })}
+            {t("banksTitle", { country: countryName })}
           </h2>
           <div className="mt-4">
             <Table>
@@ -284,7 +287,7 @@ export default async function IbanCountryPage({
                     <TableRow key={institution.slug}>
                       <TableCell>
                         <Link href={`/banks/${institution.slug}`} className="text-sm font-medium hover:underline">
-                          {institution.nameEn}
+                          {localizedInstitutionName(locale, institution)}
                         </Link>
                       </TableCell>
                       {swift ? (
@@ -316,7 +319,7 @@ export default async function IbanCountryPage({
         data={{
           "@context": "https://schema.org",
           "@type": "WebPage",
-          name: t("title", { country: country.nameEn }),
+          name: t("title", { country: countryName }),
           inLanguage: locale,
           isPartOf: { "@type": "WebSite", name: siteConfig.name, url: siteConfig.url },
         }}

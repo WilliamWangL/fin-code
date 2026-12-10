@@ -16,6 +16,7 @@ import {
 import { Link } from "@/i18n/navigation";
 import { countries, institutions } from "@/lib/data";
 import { identifierTypeLabel } from "@/lib/directory";
+import { localizedCountryName } from "@/lib/entity-names";
 import { alternatesFor, siteConfig } from "@/lib/site";
 import { breadcrumbListJsonLd } from "@/lib/structured-data";
 
@@ -43,7 +44,12 @@ export default async function CountriesPage({
   const t = await getTranslations({ locale, namespace: "countries" });
   const common = await getTranslations({ locale, namespace: "common" });
 
-  const sorted = [...countries].sort((a, b) => a.nameEn.localeCompare(b.nameEn));
+  const sorted = countries
+    .map((country) => ({
+      ...country,
+      displayName: localizedCountryName(locale, country.iso2, country.nameEn),
+    }))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, locale));
 
   const breadcrumbs: BreadcrumbItem[] = [
     { label: common("breadcrumbHome"), href: "/" },
@@ -86,10 +92,10 @@ export default async function CountriesPage({
                         href={`/countries/${country.iso2}`}
                         className="text-sm font-medium hover:underline"
                       >
-                        {country.nameEn}
+                        {country.displayName}
                       </Link>
                       <span className="block text-xs text-muted-foreground">
-                        {country.nameLocal}
+                        {locale === "en" ? country.nameLocal : country.nameEn}
                       </span>
                     </TableCell>
                     <TableCell className="font-mono text-sm">

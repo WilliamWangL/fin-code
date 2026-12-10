@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CountryDetail } from "@/components/country-detail";
 import { countries, countryByIso2, ibanFormatByCountry } from "@/lib/data";
 import { identifierTypeLabel } from "@/lib/directory";
+import { localizedCountryName } from "@/lib/entity-names";
 import { fitTitleWithBank } from "@/lib/seo";
 import { alternatesFor } from "@/lib/site";
 
@@ -25,16 +26,17 @@ export async function generateMetadata({
   const t = await getTranslations({ locale, namespace: "countries" });
   const common = await getTranslations({ locale, namespace: "common" });
   const format = ibanFormatByCountry[country.iso2];
+  const countryName = localizedCountryName(locale, country.iso2, country.nameEn);
   const ibanSentence = format
     ? t("countryUsesIban", { length: format.length })
-    : t("countryNoIban", { country: country.nameEn });
+    : t("countryNoIban", { country: countryName });
   return {
     title: fitTitleWithBank(
       (name) => t("countryMetaTitle", { country: name }),
-      country.nameEn,
+      countryName,
     ),
     description: t("countryMetaDescription", {
-      country: country.nameEn,
+      country: countryName,
       ibanSentence,
       localIdentifier: identifierTypeLabel(
         common,

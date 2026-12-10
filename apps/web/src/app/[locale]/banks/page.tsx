@@ -9,6 +9,7 @@ import { Link } from "@/i18n/navigation";
 import { institutionToRow, type BankRow } from "@/lib/bank-rows";
 import { countryByIso2, institutions } from "@/lib/data";
 import { branchCountOf, type Institution } from "@/lib/data/types";
+import { localizedCountryName } from "@/lib/entity-names";
 import { alternatesFor, siteConfig } from "@/lib/site";
 import { breadcrumbListJsonLd } from "@/lib/structured-data";
 
@@ -76,8 +77,11 @@ export default async function BanksPage({
   const rows: BankRow[] = top.map(institutionToRow);
 
   const countries: BankCountryOption[] = Array.from(countryCounts.keys())
-    .map((iso2) => ({ iso2, name: countryByIso2[iso2]?.nameEn ?? iso2 }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .map((iso2) => ({
+      iso2,
+      name: localizedCountryName(locale, iso2, countryByIso2[iso2]?.nameEn ?? iso2),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
 
   const breadcrumbs: BreadcrumbItem[] = [
     { label: common("breadcrumbHome"), href: "/" },
@@ -97,7 +101,7 @@ export default async function BanksPage({
           {t("topByCountry")}
         </h2>
         <div className="mt-6">
-          <BankDirectory rows={rows} countries={countries} countryCounts={countryCounts} />
+          <BankDirectory rows={rows} countries={countries} countryCounts={countryCounts} locale={locale} />
         </div>
       </section>
 
