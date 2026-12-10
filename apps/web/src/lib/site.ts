@@ -46,6 +46,22 @@ export const localeNames: Record<string, string> = {
   th: "ไทย",
 };
 
+/** Flag asset shown beside each locale in the language switcher. */
+export const localeFlags: Record<string, string> = {
+  en: "/flags/us.svg",
+  zh: "/flags/cn.svg",
+  ru: "/flags/ru.svg",
+  fr: "/flags/fr.svg",
+  pt: "/flags/pt.svg",
+  es: "/flags/es.svg",
+  de: "/flags/de.svg",
+  ja: "/flags/jp.svg",
+  ko: "/flags/kr.svg",
+  vi: "/flags/vn.svg",
+  id: "/flags/id.svg",
+  th: "/flags/th.svg",
+};
+
 /**
  * hreflang code for a UI locale. Simplified Chinese must be announced as
  * zh-Hans (Google maps bare "zh" ambiguously); every other locale is already
