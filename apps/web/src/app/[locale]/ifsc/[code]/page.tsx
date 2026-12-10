@@ -82,6 +82,7 @@ export async function generateMetadata({
   return liveIdentifierMetadata(locale, config, {
     code: formatIdentifier(config.type, live.ifsc),
     bankName: live.bank.name_en,
+    nameLocal: live.bank.name_local,
     shortName: live.bank.short_name,
     country: live.bank.country,
   });

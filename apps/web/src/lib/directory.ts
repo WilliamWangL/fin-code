@@ -7,6 +7,10 @@ import {
   listIdentifiers,
 } from "@/lib/data";
 import { topBanksFor } from "@/lib/data/top-banks";
+import {
+  localizedCountryName,
+  localizedInstitutionName,
+} from "@/lib/entity-names";
 import type { IdentifierRow, CountryOption } from "@/components/identifier-directory";
 
 /**
@@ -43,7 +47,7 @@ export const identifierTypeConfigs: Record<
 };
 
 /** Build the client-side directory rows for one identifier type. */
-export function buildDirectoryRows(type: IdentifierType) {
+export function buildDirectoryRows(type: IdentifierType, locale = "en") {
   // The five pSEO families lead with their exported top-N well-known banks
   // (one representative code each); SWIFT keeps the curated static preview.
   const top = topBanksFor(type);
@@ -56,9 +60,17 @@ export function buildDirectoryRows(type: IdentifierType) {
           return {
             displayValue: formatIdentifier(type, row.code),
             href: hrefForIdentifier(type, row.code),
-            institutionName: institution?.nameEn ?? row.nameEn,
+            institutionName: localizedInstitutionName(locale, {
+              slug: bankSlug,
+              nameEn: institution?.nameEn ?? row.nameEn,
+              nameLocal: institution?.nameLocal ?? row.nameLocal,
+            }),
             institutionHref: bankSlug ? `/banks/${bankSlug}` : "/banks",
-            countryName: country?.nameEn ?? row.country,
+            countryName: localizedCountryName(
+              locale,
+              row.country,
+              country?.nameEn ?? row.country,
+            ),
             countryIso2: row.country,
             countryHref: `/countries/${row.country}`,
             city: row.city ?? undefined,
@@ -70,9 +82,13 @@ export function buildDirectoryRows(type: IdentifierType) {
           return {
             displayValue: formatIdentifier(identifier.type, identifier.value),
             href: hrefForIdentifier(identifier.type, identifier.value),
-            institutionName: institution.nameEn,
+            institutionName: localizedInstitutionName(locale, institution),
             institutionHref: `/banks/${institution.slug}`,
-            countryName: country?.nameEn ?? institution.country,
+            countryName: localizedCountryName(
+              locale,
+              institution.country,
+              country?.nameEn ?? institution.country,
+            ),
             countryIso2: institution.country,
             countryHref: `/countries/${institution.country}`,
             city: identifier.city,
@@ -83,7 +99,10 @@ export function buildDirectoryRows(type: IdentifierType) {
   const countryOptions: CountryOption[] = Array.from(
     new Set(rows.map((row) => row.countryIso2)),
   )
-    .map((iso2) => ({ iso2, name: countryByIso2[iso2]?.nameEn ?? iso2 }))
+    .map((iso2) => ({
+      iso2,
+      name: localizedCountryName(locale, iso2, countryByIso2[iso2]?.nameEn ?? iso2),
+    }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return { rows, countries: countryOptions };

@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { CountryDetail } from "@/components/country-detail";
 import { countries, countryByIso2, ibanFormatByCountry, institutions } from "@/lib/data";
+import { localizedCountryName } from "@/lib/entity-names";
 import { paginate, parsePageSegment } from "@/lib/pagination";
 import { fitTitleWithBank } from "@/lib/seo";
 import { alternatesFor } from "@/lib/site";
@@ -42,16 +43,17 @@ export async function generateMetadata({
   if (!country || parsed === null || parsed > pagesOf(country.iso2)) return {};
   const t = await getTranslations({ locale, namespace: "countries" });
   const format = ibanFormatByCountry[country.iso2];
+  const countryName = localizedCountryName(locale, country.iso2, country.nameEn);
   return {
     title: fitTitleWithBank(
       (name) => t("countryPageMetaTitle", { country: name, page: parsed }),
-      country.nameEn,
+      countryName,
     ),
     description: t("countryMetaDescription", {
-      country: country.nameEn,
+      country: countryName,
       ibanSentence: format
         ? t("countryUsesIban", { length: format.length })
-        : t("countryNoIban", { country: country.nameEn }),
+        : t("countryNoIban", { country: countryName }),
       localIdentifier: country.localIdentifierType ?? "SWIFT",
     }),
     // Each page canonicalises to itself; collapsing the series onto page 1

@@ -19,6 +19,7 @@ import {
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import type { BankRow } from "@/lib/bank-rows";
 import { matchSegments, searchBanks } from "@/lib/banks-search";
+import { localizedCountryName, localizedInstitutionName } from "@/lib/entity-names";
 import { cn } from "@/lib/utils";
 
 export interface BankCountryOption {
@@ -65,7 +66,15 @@ function chipClass(active: boolean): string {
  * fallback, so the prerendered HTML already contains every row (SEO) and
  * hydration only layers the search controls on top.
  */
-function DirectoryTable({ rows, query }: { rows: BankRow[]; query: string }) {
+function DirectoryTable({
+  rows,
+  query,
+  locale,
+}: {
+  rows: BankRow[];
+  query: string;
+  locale: string;
+}) {
   const common = useTranslations("common");
   const banks = useTranslations("banks");
 
@@ -81,18 +90,27 @@ function DirectoryTable({ rows, query }: { rows: BankRow[]; query: string }) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => (
+        {rows.map((row) => {
+          const displayName = localizedInstitutionName(locale, row);
+          const countryName = localizedCountryName(locale, row.countryIso2, row.countryName);
+          const subline =
+            locale === "zh" && displayName !== row.nameEn
+              ? row.nameEn
+              : row.shortName && row.shortName !== row.nameEn
+                ? row.shortName
+                : null;
+          return (
           <TableRow key={row.slug}>
             <TableCell>
               <Link
                 href={`/banks/${row.slug}`}
                 className="text-sm font-medium hover:underline"
               >
-                <Highlight text={row.nameEn} query={query} />
+                <Highlight text={displayName} query={query} />
               </Link>
-              {row.shortName && row.shortName !== row.nameEn ? (
+              {subline ? (
                 <span className="block text-xs text-muted-foreground">
-                  <Highlight text={row.shortName} query={query} />
+                  <Highlight text={subline} query={query} />
                 </span>
               ) : null}
             </TableCell>
@@ -110,7 +128,7 @@ function DirectoryTable({ rows, query }: { rows: BankRow[]; query: string }) {
             </TableCell>
             <TableCell>
               <Link href={row.countryHref} className="text-sm hover:underline">
-                <Highlight text={row.countryName} query={query} />
+                <Highlight text={countryName} query={query} />
               </Link>
             </TableCell>
             <TableCell className="text-right">
@@ -132,7 +150,8 @@ function DirectoryTable({ rows, query }: { rows: BankRow[]; query: string }) {
               )}
             </TableCell>
           </TableRow>
-        ))}
+          );
+        })}
       </TableBody>
     </Table>
   );
@@ -156,7 +175,7 @@ function DirectoryCta() {
   );
 }
 
-function DirectoryFallback({ rows }: { rows: BankRow[] }) {
+function DirectoryFallback({ rows, locale }: { rows: BankRow[]; locale: string }) {
   const banks = useTranslations("banks");
   return (
     <div className="space-y-4">
@@ -166,7 +185,7 @@ function DirectoryFallback({ rows }: { rows: BankRow[] }) {
           {banks("topByCountry")}
         </p>
       </div>
-      <DirectoryTable rows={rows} query="" />
+      <DirectoryTable rows={rows} query="" locale={locale} />
       <DirectoryCta />
     </div>
   );
@@ -176,11 +195,13 @@ function BankDirectoryLive({
   rows,
   countries,
   countryCounts,
+  locale,
 }: {
   rows: BankRow[];
   countries: BankCountryOption[];
   /** Full-directory per-country totals; defaults to counting `rows`. */
   countryCounts?: Map<string, number>;
+  locale: string;
 }) {
   const t = useTranslations("banks");
   const searchParams = useSearchParams();
@@ -349,7 +370,7 @@ function BankDirectoryLive({
 
       {visible.length > 0 ? (
         <>
-          <DirectoryTable rows={visible} query={query} />
+          <DirectoryTable rows={visible} query={query} locale={locale} />
           {truncated ? (
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {t("searchTruncated", { count: visible.length, total: filtered.length })}
@@ -382,14 +403,21 @@ export function BankDirectory({
   rows,
   countries,
   countryCounts,
+  locale,
 }: {
   rows: BankRow[];
   countries: BankCountryOption[];
   countryCounts?: Map<string, number>;
+  locale: string;
 }) {
   return (
-    <Suspense fallback={<DirectoryFallback rows={rows} />}>
-      <BankDirectoryLive rows={rows} countries={countries} countryCounts={countryCounts} />
+    <Suspense fallback={<DirectoryFallback rows={rows} locale={locale} />}>
+      <BankDirectoryLive
+        rows={rows}
+        countries={countries}
+        countryCounts={countryCounts}
+        locale={locale}
+      />
     </Suspense>
   );
 }

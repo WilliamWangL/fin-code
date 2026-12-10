@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Link } from "@/i18n/navigation";
 import { countryByIso2, ibanFormats } from "@/lib/data";
+import { localizedCountryName } from "@/lib/entity-names";
 import { alternatesFor, siteConfig } from "@/lib/site";
 import { breadcrumbListJsonLd } from "@/lib/structured-data";
 
@@ -73,8 +74,17 @@ export default async function IbanCheckerPage({
   ];
 
   const sorted = [...ibanFormats].sort((a, b) =>
-    (countryByIso2[a.countryCode]?.nameEn ?? a.countryCode).localeCompare(
-      countryByIso2[b.countryCode]?.nameEn ?? b.countryCode,
+    localizedCountryName(
+      locale,
+      a.countryCode,
+      countryByIso2[a.countryCode]?.nameEn ?? a.countryCode,
+    ).localeCompare(
+      localizedCountryName(
+        locale,
+        b.countryCode,
+        countryByIso2[b.countryCode]?.nameEn ?? b.countryCode,
+      ),
+      locale,
     ),
   );
 
@@ -117,7 +127,7 @@ export default async function IbanCheckerPage({
                           href={`/iban/${format.countryCode}`}
                           className="font-medium hover:underline"
                         >
-                          {country.nameEn}
+                          {localizedCountryName(locale, country.iso2, country.nameEn)}
                         </Link>
                       ) : (
                         format.countryCode

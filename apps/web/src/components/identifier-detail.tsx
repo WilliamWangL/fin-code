@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/table";
 import { Link } from "@/i18n/navigation";
 import { identifierTypeLabel, type IdentifierTypeConfig } from "@/lib/directory";
+import { localizedCountryName, localizedInstitutionName } from "@/lib/entity-names";
 import {
   countryByIso2,
   formatIdentifier,
@@ -91,6 +92,10 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
   const { identifier, institution } = entry;
   const country = countryByIso2[institution.country];
   const source = sourceById[identifier.sourceId];
+  const bankName = localizedInstitutionName(locale, institution);
+  const countryName = country
+    ? localizedCountryName(locale, country.iso2, country.nameEn)
+    : institution.country;
   const common = await getTranslations({ locale, namespace: "common" });
   const detail = await getTranslations({ locale, namespace: "detail" });
   const tool = await getTranslations({ locale, namespace: `tool.${config.messageNamespace}` });
@@ -105,7 +110,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
     // L2 country aggregation layer in the four-level trail (L1 family ->
     // L2 country -> L4 code); the bank (L3) is linked from the summary card.
     ...(country
-      ? [{ label: country.nameEn, href: `/countries/${country.iso2}` }]
+      ? [{ label: countryName, href: `/countries/${country.iso2}` }]
       : []),
     { label: displayValue },
   ];
@@ -181,7 +186,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
           <span className="font-mono break-all">
             {displayValue}
             <span className="mt-2 block font-sans text-base font-medium text-muted-foreground">
-              {typeLabel} · {institution.nameEn}
+              {typeLabel} · {bankName}
             </span>
           </span>
         }
@@ -225,7 +230,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
                 </dt>
                 <dd className="mt-1 text-sm font-medium">
                   <Link href={`/banks/${institution.slug}`} className="text-primary hover:underline">
-                    {institution.nameEn}
+                    {bankName}
                   </Link>
                 </dd>
               </div>
@@ -244,7 +249,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
                   </dt>
                   <dd className="mt-1 text-sm font-medium">
                     <Link href={`/countries/${country.iso2}`} className="text-primary hover:underline">
-                      {country.nameEn} ({country.iso2})
+                      {countryName} ({country.iso2})
                     </Link>
                   </dd>
                 </div>
@@ -298,7 +303,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
         <Card>
           <CardHeader>
             <CardTitle>{detail("bankInformation")}</CardTitle>
-            <CardDescription>{institution.shortName}</CardDescription>
+            <CardDescription>{locale === "zh" ? bankName : institution.shortName}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <dl className="space-y-3 text-sm">
@@ -322,7 +327,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
                     {detail("hq")}
                   </dt>
                   <dd className="mt-0.5">
-                    {institution.branches[0]?.city}, {country.nameEn}
+                    {institution.branches[0]?.city}, {countryName}
                   </dd>
                 </div>
               )}
@@ -349,7 +354,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
               href={`/banks/${institution.slug}`}
               className="inline-flex text-sm font-medium text-primary hover:underline"
             >
-              {institution.nameEn} →
+              {bankName} →
             </Link>
           </CardContent>
         </Card>
@@ -442,7 +447,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
       {related.length > 0 && country && (
         <section aria-labelledby="related-codes" className="mt-10">
           <h2 id="related-codes" className="text-xl font-semibold tracking-tight">
-            {common("relatedBanks", { country: country.nameEn })}
+            {common("relatedBanks", { country: countryName })}
           </h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {related.map((candidate) => (
@@ -456,7 +461,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
                       {formatIdentifier(candidate.identifier.type, candidate.identifier.value)}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {candidate.institution.nameEn}
+                      {localizedInstitutionName(locale, candidate.institution)}
                     </span>
                   </span>
                   <Badge variant="outline" className="shrink-0">
@@ -485,7 +490,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
                 {formatIdentifier(previous.identifier.type, previous.identifier.value)}
               </span>
               <span className="block truncate text-xs text-muted-foreground">
-                {previous.institution.nameEn}
+                {localizedInstitutionName(locale, previous.institution)}
               </span>
             </Link>
           ) : (
@@ -504,7 +509,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
                 {formatIdentifier(next.identifier.type, next.identifier.value)}
               </span>
               <span className="block truncate text-xs text-muted-foreground">
-                {next.institution.nameEn}
+                {localizedInstitutionName(locale, next.institution)}
               </span>
             </Link>
           ) : null}
@@ -563,11 +568,11 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
         data={{
           "@context": "https://schema.org",
           "@type": "WebPage",
-          name: tool("metaTitleDetail", { code: displayValue, bank: institution.nameEn }),
+          name: tool("metaTitleDetail", { code: displayValue, bank: bankName }),
           description: tool("metaDescriptionDetail", {
             code: displayValue,
-            bank: institution.nameEn,
-            country: country?.nameEn ?? institution.country,
+            bank: bankName,
+            country: countryName,
           }),
           inLanguage: locale,
           isPartOf: { "@type": "WebSite", name: siteConfig.name, url: siteConfig.url },
@@ -600,7 +605,10 @@ export async function identifierDetailMetadata(
   }
   const country = countryByIso2[entry.institution.country];
   const display = formatIdentifier(config.type, entry.identifier.value);
-  const bank = entry.institution.shortName || entry.institution.nameEn;
+  const bank =
+    locale === "zh"
+      ? localizedInstitutionName(locale, entry.institution)
+      : entry.institution.shortName || entry.institution.nameEn;
   return {
     title: fitTitleWithBank(
       (name) => tool("metaTitleDetail", { code: display, bank: name }),
@@ -608,8 +616,12 @@ export async function identifierDetailMetadata(
     ),
     description: tool("metaDescriptionDetail", {
       code: display,
-      bank: entry.institution.nameEn,
-      country: country?.nameEn ?? entry.institution.country,
+      bank: localizedInstitutionName(locale, entry.institution),
+      country: localizedCountryName(
+        locale,
+        entry.institution.country,
+        country?.nameEn ?? entry.institution.country,
+      ),
     }),
     alternates: alternatesFor(locale, `${config.basePath}/${display}`),
   };
@@ -624,14 +636,18 @@ export async function identifierDetailMetadata(
 export async function liveIdentifierMetadata(
   locale: string,
   config: IdentifierTypeConfig,
-  opts: { code: string; bankName: string; shortName?: string | null; country: string },
+  opts: { code: string; bankName: string; shortName?: string | null; country: string; nameLocal?: string | null },
 ) {
   const tool = await getTranslations({
     locale,
     namespace: `tool.${config.messageNamespace}`,
   });
   const country = countryByIso2[opts.country];
-  const bank = opts.shortName || opts.bankName;
+  const localizedName = localizedInstitutionName(locale, {
+    nameEn: opts.bankName,
+    nameLocal: opts.nameLocal,
+  });
+  const bank = locale === "zh" ? localizedName : opts.shortName || opts.bankName;
   return {
     title: fitTitleWithBank(
       (name) => tool("metaTitleDetail", { code: opts.code, bank: name }),
@@ -639,8 +655,8 @@ export async function liveIdentifierMetadata(
     ),
     description: tool("metaDescriptionDetail", {
       code: opts.code,
-      bank: opts.bankName,
-      country: country?.nameEn ?? opts.country,
+      bank: localizedName,
+      country: localizedCountryName(locale, opts.country, country?.nameEn ?? opts.country),
     }),
     alternates: alternatesFor(locale, `${config.basePath}/${opts.code}`),
   };

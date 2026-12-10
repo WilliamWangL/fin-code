@@ -31,6 +31,7 @@ import {
 } from "@/lib/data";
 import type { Country } from "@/lib/data/types";
 import { identifierTypeLabel } from "@/lib/directory";
+import { localizedCountryName, localizedInstitutionName } from "@/lib/entity-names";
 import { guideBody, guideForFamily } from "@/lib/guides";
 import { ibanSegmentRows } from "@/lib/iban-segments";
 import { paginate } from "@/lib/pagination";
@@ -60,6 +61,7 @@ export async function CountryDetail({
   const part = await getTranslations({ locale, namespace: "breakdown" });
 
   const format = ibanFormatByCountry[country.iso2];
+  const countryName = localizedCountryName(locale, country.iso2, country.nameEn);
   const localBanks = institutions.filter(
     (institution) => institution.country === country.iso2,
   );
@@ -75,33 +77,33 @@ export async function CountryDetail({
 
   const ibanSentence = format
     ? t("countryUsesIban", { length: format.length })
-    : t("countryNoIban", { country: country.nameEn });
+    : t("countryNoIban", { country: countryName });
 
   const localIdentifier = identifierTypeLabel(common, country.localIdentifierType ?? "SWIFT");
   const localGuide = guideForFamily(country.localIdentifierType ?? "SWIFT");
   const localGuideTitle = localGuide ? guideBody(localGuide, locale).title : undefined;
   const faqItems = [
     {
-      question: t("faqIbanQ", { country: country.nameEn }),
+      question: t("faqIbanQ", { country: countryName }),
       answer: format
         ? t("faqIbanAYes", {
-            country: country.nameEn,
+            country: countryName,
             length: format.length,
             structure: format.structure,
           })
-        : t("faqIbanANo", { country: country.nameEn, localIdentifier }),
+        : t("faqIbanANo", { country: countryName, localIdentifier }),
     },
     {
-      question: t("faqLocalQ", { country: country.nameEn }),
+      question: t("faqLocalQ", { country: countryName }),
       answer: t("faqLocalA", {
-        country: country.nameEn,
+        country: countryName,
         localIdentifier,
         count: localBanks.length,
       }),
     },
     {
-      question: t("faqFindQ", { country: country.nameEn }),
-      answer: t("faqFindA", { country: country.nameEn, localIdentifier }),
+      question: t("faqFindQ", { country: countryName }),
+      answer: t("faqFindA", { country: countryName, localIdentifier }),
     },
   ];
 
@@ -109,14 +111,14 @@ export async function CountryDetail({
   const breadcrumbs: BreadcrumbItem[] = [
     { label: common("breadcrumbHome"), href: "/" },
     { label: t("title"), href: "/countries" },
-    { label: country.nameEn, href: paged && page > 1 ? basePath : undefined },
+    { label: countryName, href: paged && page > 1 ? basePath : undefined },
     ...(paged && page > 1 ? [{ label: `#${page}` }] : []),
   ];
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <PageHeader
-        title={paged && page > 1 ? `${country.nameEn} · ${page}` : country.nameEn}
+        title={paged && page > 1 ? `${countryName} · ${page}` : countryName}
         description={country.nameLocal}
         breadcrumbs={breadcrumbs}
         badge={
@@ -212,7 +214,7 @@ export async function CountryDetail({
               </>
             ) : (
               <p className="text-sm leading-relaxed text-muted-foreground">
-                {t("countryNoIban", { country: country.nameEn })}
+                {t("countryNoIban", { country: countryName })}
               </p>
             )}
           </CardContent>
@@ -273,11 +275,11 @@ export async function CountryDetail({
       {/* ── Banks in country ──────────────────────────────────────────── */}
       <section aria-labelledby="country-banks" className="mt-10">
         <h2 id="country-banks" className="text-xl font-semibold tracking-tight">
-          {t("banksTitle", { country: country.nameEn })}
+          {t("banksTitle", { country: countryName })}
         </h2>
         {pageBanks.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-            {t("noBanksInCountry", { country: country.nameEn })}
+            {t("noBanksInCountry", { country: countryName })}
           </p>
         ) : (
           <div className="mt-4">
@@ -301,10 +303,10 @@ export async function CountryDetail({
                           href={`/banks/${institution.slug}`}
                           className="text-sm font-medium hover:underline"
                         >
-                          {institution.nameEn}
+                          {localizedInstitutionName(locale, institution)}
                         </Link>
                         <span className="block text-xs text-muted-foreground">
-                          {institution.shortName}
+                          {locale === "zh" ? institution.nameEn : institution.shortName}
                         </span>
                       </TableCell>
                       {primary ? (
@@ -332,7 +334,7 @@ export async function CountryDetail({
               basePath={basePath}
               page={slice.page}
               totalPages={slice.totalPages}
-              label={t("banksTitle", { country: country.nameEn })}
+              label={t("banksTitle", { country: countryName })}
             />
           </div>
         )}
@@ -343,8 +345,8 @@ export async function CountryDetail({
         <section aria-labelledby="country-identifiers" className="mt-10">
           <h2 id="country-identifiers" className="text-xl font-semibold tracking-tight">
             {paged
-              ? t("identifiersTitlePage", { country: country.nameEn })
-              : t("identifiersTitle", { country: country.nameEn })}
+              ? t("identifiersTitlePage", { country: countryName })
+              : t("identifiersTitle", { country: countryName })}
           </h2>
           <div className="mt-4">
             <Table>
@@ -375,7 +377,7 @@ export async function CountryDetail({
                         href={`/banks/${institution.slug}`}
                         className="text-sm hover:underline"
                       >
-                        {institution.shortName}
+                        {localizedInstitutionName(locale, institution)}
                       </Link>
                     </TableCell>
                     <TableCell>
@@ -399,7 +401,7 @@ export async function CountryDetail({
       {/* ── FAQ ───────────────────────────────────────────────────────── */}
       <section aria-labelledby="country-faq" className="mt-16">
         <h2 id="country-faq" className="text-xl font-semibold tracking-tight">
-          {t("faqTitle", { country: country.nameEn })}
+          {t("faqTitle", { country: countryName })}
         </h2>
         <div className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
           {faqItems.map((item) => (
@@ -428,9 +430,9 @@ export async function CountryDetail({
         data={{
           "@context": "https://schema.org",
           "@type": "WebPage",
-          name: t("countryMetaTitle", { country: country.nameEn }),
+          name: t("countryMetaTitle", { country: countryName }),
           description: t("countryMetaDescription", {
-            country: country.nameEn,
+            country: countryName,
             ibanSentence,
             localIdentifier: identifierTypeLabel(
               common,

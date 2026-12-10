@@ -31,7 +31,7 @@ export async function IdentifierDirectoryPage({
   config,
   lookup,
 }: IdentifierDirectoryPageProps) {
-  const { rows, countries } = buildDirectoryRows(config.type);
+  const { rows, countries } = buildDirectoryRows(config.type, locale);
   const t = await getTranslations({
     locale,
     namespace: `tool.${config.messageNamespace}`,
