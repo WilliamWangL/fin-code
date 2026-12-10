@@ -85,7 +85,7 @@ export async function generateMetadata({
   return {
     title: fitTitleWithBank(
       (name) => t("bankMetaTitle", { bank: name }),
-      locale === "zh" ? localName : nameEn,
+      localName !== nameEn ? localName : nameEn,
     ),
     description: t("bankMetaDescription", {
       bank: localName,
@@ -209,7 +209,7 @@ export default async function BankDetailPage({
   // Never renders blank: the page title, breadcrumb and structured data all
   // key off it, and an empty label breaks the BreadcrumbList rich result.
   const displayName =
-    locale === "zh"
+    bankName !== view.nameEn
       ? bankName
       : firstNonBlank(view.shortName, view.nameEn, view.nameLocal, view.slug);
   const liveIdentifiers: Identifier[] | null = liveDetail

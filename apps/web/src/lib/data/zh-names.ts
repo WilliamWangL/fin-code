@@ -3,9 +3,12 @@
  *
  * The directory dataset stores English names (nameEn) plus a local-language
  * name (nameLocal). For Chinese pages we overlay curated zh names for the
- * countries and the well-known institutions that surface in the directories;
- * Chinese institutions already carry a Han nameLocal and resolve without an
- * entry here. Anything without a translation falls back to nameEn.
+ * well-known institutions that surface in the directories; Chinese
+ * institutions already carry a Han nameLocal and resolve without an entry
+ * here. Anything without a translation falls back to nameEn.
+ *
+ * ZH_COUNTRY_NAMES holds preferred short forms ("中国香港") that override
+ * the CLDR names resolved by entity-names.ts for every other locale.
  *
  * Bank keys are institution slugs (the stable URL contract). US routing rows
  * have no directory slug, so those are additionally keyed by their exact

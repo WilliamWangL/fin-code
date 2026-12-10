@@ -95,7 +95,7 @@ export default async function CountriesPage({
                         {country.displayName}
                       </Link>
                       <span className="block text-xs text-muted-foreground">
-                        {locale === "zh" ? country.nameEn : country.nameLocal}
+                        {locale === "en" ? country.nameLocal : country.nameEn}
                       </span>
                     </TableCell>
                     <TableCell className="font-mono text-sm">

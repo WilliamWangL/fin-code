@@ -94,7 +94,7 @@ function DirectoryTable({
           const displayName = localizedInstitutionName(locale, row);
           const countryName = localizedCountryName(locale, row.countryIso2, row.countryName);
           const subline =
-            locale === "zh" && displayName !== row.nameEn
+            displayName !== row.nameEn
               ? row.nameEn
               : row.shortName && row.shortName !== row.nameEn
                 ? row.shortName

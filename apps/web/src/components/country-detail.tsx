@@ -293,6 +293,7 @@ export async function CountryDetail({
               </TableHeader>
               <TableBody>
                 {pageBanks.map((institution) => {
+                  const displayName = localizedInstitutionName(locale, institution);
                   const primary =
                     institution.identifiers.find((item) => item.type === "SWIFT") ??
                     institution.identifiers[0];
@@ -303,10 +304,10 @@ export async function CountryDetail({
                           href={`/banks/${institution.slug}`}
                           className="text-sm font-medium hover:underline"
                         >
-                          {localizedInstitutionName(locale, institution)}
+                          {displayName}
                         </Link>
                         <span className="block text-xs text-muted-foreground">
-                          {locale === "zh" ? institution.nameEn : institution.shortName}
+                          {displayName !== institution.nameEn ? institution.nameEn : institution.shortName}
                         </span>
                       </TableCell>
                       {primary ? (

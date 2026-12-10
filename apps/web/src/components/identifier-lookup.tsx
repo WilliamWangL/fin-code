@@ -112,17 +112,15 @@ export function IdentifierLookup({ type }: { type: LookupType }) {
             ? t("lookupError")
             : null;
 
-  // zh resolves a curated/Han name when one exists; other locales keep the
-  // short-name-first display the API payloads were designed around.
+  // A resolved local name (overlay or Han nameLocal) wins when it differs
+  // from the English export; otherwise keep the short-name-first display.
   const bankDisplayName = (bank: LookupBank | null): string | null => {
     if (!bank) return null;
-    if (locale === "zh") {
-      const localized = localizedInstitutionName(locale, {
-        nameEn: bank.name_en ?? "",
-        nameLocal: bank.name_local,
-      });
-      if (localized && localized !== bank.name_en) return localized;
-    }
+    const localized = localizedInstitutionName(locale, {
+      nameEn: bank.name_en ?? "",
+      nameLocal: bank.name_local,
+    });
+    if (localized && localized !== bank.name_en) return localized;
     return bank.short_name || bank.name_en || bank.name_local || null;
   };
 

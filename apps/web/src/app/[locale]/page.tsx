@@ -241,7 +241,7 @@ export default async function HomePage({
                 <Card className="h-full transition-all group-hover:shadow-md">
                   <CardHeader>
                     <div className="flex items-center justify-between gap-3">
-                      <CardTitle>{locale === "zh" ? displayName : bank.shortName}</CardTitle>
+                      <CardTitle>{displayName !== bank.nameEn ? displayName : bank.shortName}</CardTitle>
                       <Badge variant="outline">{bank.country}</Badge>
                     </div>
                     <CardDescription className="line-clamp-1">{bank.nameEn}</CardDescription>

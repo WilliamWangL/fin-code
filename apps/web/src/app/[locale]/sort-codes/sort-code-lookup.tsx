@@ -100,13 +100,11 @@ export function SortCodeLookup() {
 
   const bankName = (data: SortCodeData) => {
     if (!data.bank) return null;
-    if (locale === "zh") {
-      const localized = localizedInstitutionName(locale, {
-        nameEn: data.bank.name_en ?? "",
-        nameLocal: data.bank.name_local,
-      });
-      if (localized && localized !== data.bank.name_en) return localized;
-    }
+    const localized = localizedInstitutionName(locale, {
+      nameEn: data.bank.name_en ?? "",
+      nameLocal: data.bank.name_local,
+    });
+    if (localized && localized !== data.bank.name_en) return localized;
     return data.bank.short_name || data.bank.name_en || data.bank.name_local || null;
   };
 

@@ -303,7 +303,7 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
         <Card>
           <CardHeader>
             <CardTitle>{detail("bankInformation")}</CardTitle>
-            <CardDescription>{locale === "zh" ? bankName : institution.shortName}</CardDescription>
+            <CardDescription>{bankName !== institution.nameEn ? bankName : institution.shortName}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <dl className="space-y-3 text-sm">
@@ -605,9 +605,10 @@ export async function identifierDetailMetadata(
   }
   const country = countryByIso2[entry.institution.country];
   const display = formatIdentifier(config.type, entry.identifier.value);
+  const localizedName = localizedInstitutionName(locale, entry.institution);
   const bank =
-    locale === "zh"
-      ? localizedInstitutionName(locale, entry.institution)
+    localizedName !== entry.institution.nameEn
+      ? localizedName
       : entry.institution.shortName || entry.institution.nameEn;
   return {
     title: fitTitleWithBank(
@@ -647,7 +648,8 @@ export async function liveIdentifierMetadata(
     nameEn: opts.bankName,
     nameLocal: opts.nameLocal,
   });
-  const bank = locale === "zh" ? localizedName : opts.shortName || opts.bankName;
+  const bank =
+    localizedName !== opts.bankName ? localizedName : opts.shortName || opts.bankName;
   return {
     title: fitTitleWithBank(
       (name) => tool("metaTitleDetail", { code: opts.code, bank: name }),
