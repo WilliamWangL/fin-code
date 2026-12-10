@@ -1,5 +1,5 @@
 import { routing } from "@/i18n/routing";
-import { siteConfig } from "@/lib/site";
+import { hreflangFor, siteConfig } from "@/lib/site";
 
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 
@@ -46,7 +46,7 @@ export function buildUrlset(entries: SitemapEntry[]): string {
     return locales.map((locale) => {
       const alternates = [
         ...locales.map((alt) => ({
-          hreflang: alt,
+          hreflang: hreflangFor(alt),
           href: localeUrl(alt, entry.path),
         })),
         { hreflang: "x-default", href: localeUrl(routing.defaultLocale, entry.path) },

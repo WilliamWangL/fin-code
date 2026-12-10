@@ -5,9 +5,19 @@ import { setRequestLocale } from "next-intl/server";
 import {
   IdentifierDetail,
   identifierDetailMetadata,
+  liveIdentifierMetadata,
 } from "@/components/identifier-detail";
 import { identifierTypeConfigs } from "@/lib/directory";
-import { formatIdentifier, getIdentifier, listIdentifiers } from "@/lib/data";
+import {
+  formatIdentifier,
+  getIdentifier,
+  listIdentifiers,
+  type IdentifierEntry,
+  type Institution,
+} from "@/lib/data";
+import { institutionForLiveBank } from "@/lib/data/directory";
+import { fetchSwift, type ApiSwiftData } from "@/lib/directory-api";
+import { normalizeIdentifier } from "@/lib/identifiers";
 
 const config = identifierTypeConfigs.SWIFT;
 
@@ -20,13 +30,58 @@ export async function generateStaticParams() {
   }));
 }
 
+/**
+ * Renderer entry for a live API record. The API returns the bank name and
+ * country only, so the directory record (slug, short name) is resolved by
+ * normalised name; the fallback keeps the page renderable when the export
+ * and the database disagree.
+ */
+function liveEntry(data: ApiSwiftData): IdentifierEntry {
+  const institution: Institution =
+    institutionForLiveBank(data.bank.name_en, data.bank.country) ?? {
+      slug: `live-${data.bank.id}`,
+      legalName: data.bank.name_en,
+      nameEn: data.bank.name_en,
+      nameLocal: data.bank.name_local ?? undefined,
+      shortName: data.bank.short_name ?? data.bank.name_en,
+      country: data.bank.country,
+      institutionType: "BANK",
+      website: data.bank.website ?? "",
+      identifiers: [],
+      branches: [],
+    };
+  return {
+    identifier: {
+      type: "SWIFT",
+      value: data.swift_code,
+      city: data.city ?? undefined,
+      sourceId: data.source?.name ?? "live",
+      verified: data.status === "ACTIVE",
+    },
+    institution,
+  };
+}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ locale: string; code: string }>;
 }): Promise<Metadata> {
   const { locale, code } = await params;
-  return identifierDetailMetadata(locale, config, code);
+  if (getIdentifier(config.type, code)) {
+    return identifierDetailMetadata(locale, config, code);
+  }
+
+  const live = await fetchSwift(normalizeIdentifier(config.type, code));
+  if (!live) {
+    return identifierDetailMetadata(locale, config, code);
+  }
+  return liveIdentifierMetadata(locale, config, {
+    code: formatIdentifier(config.type, live.swift_code),
+    bankName: live.bank.name_en,
+    shortName: live.bank.short_name,
+    country: live.bank.country,
+  });
 }
 
 export default async function SwiftCodesDetailPage({
@@ -36,7 +91,14 @@ export default async function SwiftCodesDetailPage({
 }) {
   const { locale, code } = await params;
   setRequestLocale(locale);
-  const entry = getIdentifier(config.type, code);
+
+  // Static dataset first (curated sample pages); everything else is looked
+  // up live against /v1/swift and ISR-cached for a day.
+  let entry = getIdentifier(config.type, code);
+  if (!entry) {
+    const live = await fetchSwift(normalizeIdentifier(config.type, code));
+    entry = live ? liveEntry(live) : undefined;
+  }
   if (!entry) {
     notFound();
   }

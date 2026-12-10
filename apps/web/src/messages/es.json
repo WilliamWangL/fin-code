@@ -76,7 +76,8 @@
       "INSTITUTION_CODE": "Código de institución",
       "IBAN": "IBAN"
     },
-    "localIdentifier": "Identificador local"
+    "localIdentifier": "Identificador local",
+    "browseByCountry": "Explorar por país"
   },
   "nav": {
     "products": "Productos",
@@ -230,5 +231,10 @@
     "description": "La página que buscas no existe o el identificador no está en nuestro conjunto de datos. Las páginas solo se generan para identificadores que podemos verificar.",
     "suggestions": "Herramientas populares",
     "back": "Volver al inicio"
+  },
+  "detail": {
+    "apiTitle": "Obtén estos datos mediante la API",
+    "apiBody": "Consulta este código mediante programación con la API REST de FinCode. Hay un nivel gratuito para desarrollo.",
+    "apiResponse": "Ejemplo de respuesta"
   }
 }

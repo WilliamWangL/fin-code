@@ -76,7 +76,8 @@
       "INSTITUTION_CODE": "Institutscode",
       "IBAN": "IBAN"
     },
-    "localIdentifier": "Lokale Kennung"
+    "localIdentifier": "Lokale Kennung",
+    "browseByCountry": "Nach Land durchsuchen"
   },
   "nav": {
     "products": "Produkte",
@@ -230,5 +231,10 @@
     "description": "Die gesuchte Seite existiert nicht oder die Kennung ist nicht in unserem Datenbestand. Seiten werden nur für Kennungen erzeugt, die wir verifizieren können.",
     "suggestions": "Beliebte Tools",
     "back": "Zurück zur Startseite"
+  },
+  "detail": {
+    "apiTitle": "Diese Daten über die API abrufen",
+    "apiBody": "Fragen Sie diesen Code programmatisch über die FinCode-REST-API ab. Für die Entwicklung gibt es eine kostenlose Stufe.",
+    "apiResponse": "Beispielantwort"
   }
 }

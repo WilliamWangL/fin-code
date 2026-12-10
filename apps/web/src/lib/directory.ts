@@ -3,8 +3,10 @@ import {
   countryByIso2,
   formatIdentifier,
   hrefForIdentifier,
+  institutionForTopBank,
   listIdentifiers,
 } from "@/lib/data";
+import { topBanksFor } from "@/lib/data/top-banks";
 import type { IdentifierRow, CountryOption } from "@/components/identifier-directory";
 
 /**
@@ -42,20 +44,41 @@ export const identifierTypeConfigs: Record<
 
 /** Build the client-side directory rows for one identifier type. */
 export function buildDirectoryRows(type: IdentifierType) {
-  const rows: IdentifierRow[] = listIdentifiers(type).map(({ identifier, institution }) => {
-    const country = countryByIso2[institution.country];
-    return {
-      displayValue: formatIdentifier(identifier.type, identifier.value),
-      href: hrefForIdentifier(identifier.type, identifier.value),
-      institutionName: institution.nameEn,
-      institutionHref: `/banks/${institution.slug}`,
-      countryName: country?.nameEn ?? institution.country,
-      countryIso2: institution.country,
-      countryHref: `/countries/${institution.country}`,
-      city: identifier.city,
-      verified: identifier.verified,
-    };
-  });
+  // The five pSEO families lead with their exported top-N well-known banks
+  // (one representative code each); SWIFT keeps the curated static preview.
+  const top = topBanksFor(type);
+  const rows: IdentifierRow[] =
+    top.length > 0
+      ? top.map((row) => {
+          const institution = institutionForTopBank(row);
+          const bankSlug = institution?.slug ?? row.slug;
+          const country = countryByIso2[row.country];
+          return {
+            displayValue: formatIdentifier(type, row.code),
+            href: hrefForIdentifier(type, row.code),
+            institutionName: institution?.nameEn ?? row.nameEn,
+            institutionHref: bankSlug ? `/banks/${bankSlug}` : "/banks",
+            countryName: country?.nameEn ?? row.country,
+            countryIso2: row.country,
+            countryHref: `/countries/${row.country}`,
+            city: row.city ?? undefined,
+            verified: row.verified,
+          };
+        })
+      : listIdentifiers(type).map(({ identifier, institution }) => {
+          const country = countryByIso2[institution.country];
+          return {
+            displayValue: formatIdentifier(identifier.type, identifier.value),
+            href: hrefForIdentifier(identifier.type, identifier.value),
+            institutionName: institution.nameEn,
+            institutionHref: `/banks/${institution.slug}`,
+            countryName: country?.nameEn ?? institution.country,
+            countryIso2: institution.country,
+            countryHref: `/countries/${institution.country}`,
+            city: identifier.city,
+            verified: identifier.verified,
+          };
+        });
 
   const countryOptions: CountryOption[] = Array.from(
     new Set(rows.map((row) => row.countryIso2)),

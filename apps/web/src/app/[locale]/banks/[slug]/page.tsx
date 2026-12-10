@@ -38,6 +38,7 @@ import { decodeSlug, fetchBankBranches, fetchBankBySlug, type ApiBranch } from "
 import { readBranchSnapshot, SSR_BRANCH_ROWS } from "@/lib/branch-snapshot";
 import { sourceById } from "@/lib/data/sources";
 import { alternatesFor, siteConfig } from "@/lib/site";
+import { fitTitleWithBank } from "@/lib/seo";
 import { breadcrumbListJsonLd, faqPageJsonLd } from "@/lib/structured-data";
 import { cn, firstNonBlank } from "@/lib/utils";
 
@@ -64,16 +65,28 @@ export async function generateMetadata({
   const slug = decodeSlug(rawSlug);
   const t = await getTranslations({ locale, namespace: "banks" });
   const institution = institutions.find((item) => item.slug === slug);
-  if (!institution) return {};
-  const country = countryByIso2[institution.country];
+  // Slugs outside the directory index (dynamic long tail) resolve through
+  // the API; returning {} here would inherit the homepage title/canonical.
+  const live = institution ? null : await fetchBankBySlug(slug);
+  const nameEn = institution
+    ? institution.nameEn
+    : live
+      ? firstNonBlank(live.name_en, live.name_local, slug)
+      : null;
+  const countryIso2 = institution?.country ?? live?.country;
+  if (!nameEn || !countryIso2) return {};
+  const country = countryByIso2[countryIso2];
   return {
-    title: t("bankMetaTitle", { bank: institution.nameEn }),
+    title: fitTitleWithBank(
+      (name) => t("bankMetaTitle", { bank: name }),
+      nameEn,
+    ),
     description: t("bankMetaDescription", {
-      bank: institution.nameEn,
-      country: country?.nameEn ?? institution.country,
+      bank: nameEn,
+      country: country?.nameEn ?? countryIso2,
     }),
-    alternates: alternatesFor(locale, `/banks/${institution.slug}`),
-    ...(isLongTailSlug(institution.slug)
+    alternates: alternatesFor(locale, `/banks/${slug}`),
+    ...(isLongTailSlug(slug)
       ? { robots: { index: false, follow: true } }
       : {}),
   };

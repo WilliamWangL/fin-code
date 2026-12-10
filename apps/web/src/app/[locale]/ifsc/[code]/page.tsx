@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { setRequestLocale } from "next-intl/server";
 
 import {
   IdentifierDetail,
   identifierDetailMetadata,
+  liveIdentifierMetadata,
 } from "@/components/identifier-detail";
 import { identifierTypeConfigs } from "@/lib/directory";
 import {
-  countryByIso2,
   formatIdentifier,
   getIdentifier,
   listIdentifiers,
@@ -18,7 +18,6 @@ import {
 import { institutionForLiveBank } from "@/lib/data/directory";
 import { fetchIfsc, type ApiIfscData } from "@/lib/directory-api";
 import { normalizeIdentifier } from "@/lib/identifiers";
-import { alternatesFor } from "@/lib/site";
 
 const config = identifierTypeConfigs.IFSC;
 
@@ -80,18 +79,12 @@ export async function generateMetadata({
   if (!live) {
     return identifierDetailMetadata(locale, config, code);
   }
-  const tool = await getTranslations({ locale, namespace: `tool.${config.messageNamespace}` });
-  const display = formatIdentifier(config.type, live.ifsc);
-  const country = countryByIso2[live.bank.country];
-  return {
-    title: tool("metaTitleDetail", { code: display, bank: live.bank.name_en }),
-    description: tool("metaDescriptionDetail", {
-      code: display,
-      bank: live.bank.name_en,
-      country: country?.nameEn ?? live.bank.country,
-    }),
-    alternates: alternatesFor(locale, `${config.basePath}/${display}`),
-  };
+  return liveIdentifierMetadata(locale, config, {
+    code: formatIdentifier(config.type, live.ifsc),
+    bankName: live.bank.name_en,
+    shortName: live.bank.short_name,
+    country: live.bank.country,
+  });
 }
 
 export default async function IfscDetailPage({

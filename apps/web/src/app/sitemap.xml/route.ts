@@ -8,11 +8,10 @@ export const revalidate = 86400;
 /**
  * Child sitemaps exposed in the index, in crawl-priority order.
  *
- * `sitemap-banks.xml` is deliberately held back: it carries ~8,300 URLs (93% of
- * the whole inventory) while the domain still has no backlink profile, so the
- * daily crawl budget gets spread thin and the pages that actually matter stay
- * uncrawled. The file remains served at /sitemap-banks.xml; re-add it here once
- * the smaller sitemaps are indexed.
+ * `sitemap-banks.xml` lists the ASCII-slug institution pages (the indexable
+ * L3 tier). CJK-slug records stay out of it because their pages are marked
+ * noindex,follow; submitting them would only invite a crawl that cannot end
+ * in an indexed URL.
  */
 const INDEXED_SITEMAPS = [
   "sitemap-pages.xml",
@@ -23,6 +22,7 @@ const INDEXED_SITEMAPS = [
   "sitemap-bsb.xml",
   "sitemap-ifsc.xml",
   "sitemap-cnaps.xml",
+  "sitemap-banks.xml",
 ];
 
 export function GET() {

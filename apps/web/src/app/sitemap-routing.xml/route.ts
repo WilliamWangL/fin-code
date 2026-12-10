@@ -1,4 +1,4 @@
-import { hrefForIdentifier, listIdentifiers } from "@/lib/data";
+import { hrefForIdentifier, listSitemapCodes } from "@/lib/data";
 import { sourceById } from "@/lib/data/sources";
 import { buildUrlset, xmlResponse } from "@/lib/sitemap";
 
@@ -7,9 +7,9 @@ export const dynamic = "force-static";
 export const revalidate = 86400;
 
 export function GET() {
-  const entries = listIdentifiers("ABA_ROUTING").map(({ identifier }) => ({
-    path: hrefForIdentifier(identifier.type, identifier.value),
-    lastmod: sourceById[identifier.sourceId]?.retrievedAt,
+  const entries = listSitemapCodes("ABA_ROUTING").map((code) => ({
+    path: hrefForIdentifier("ABA_ROUTING", code.value),
+    lastmod: sourceById[code.sourceId]?.retrievedAt,
     changefreq: "monthly" as const,
     priority: 0.7,
   }));

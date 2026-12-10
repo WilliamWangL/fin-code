@@ -76,7 +76,8 @@
       "INSTITUTION_CODE": "기관 코드",
       "IBAN": "IBAN"
     },
-    "localIdentifier": "현지 식별자"
+    "localIdentifier": "현지 식별자",
+    "browseByCountry": "국가별 찾아보기"
   },
   "nav": {
     "products": "제품",
@@ -230,5 +231,10 @@
     "description": "찾으시는 페이지가 존재하지 않거나 해당 식별자가 데이터셋에 없습니다. 페이지는 검증할 수 있는 식별자에 대해서만 생성됩니다.",
     "suggestions": "인기 도구",
     "back": "홈으로 돌아가기"
+  },
+  "detail": {
+    "apiTitle": "API로 이 데이터 가져오기",
+    "apiBody": "FinCode REST API로 이 코드를 프로그래밍 방식으로 조회하세요. 개발용 무료 등급이 제공됩니다.",
+    "apiResponse": "응답 예시"
   }
 }

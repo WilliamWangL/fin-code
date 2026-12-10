@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CountryDetail } from "@/components/country-detail";
 import { countries, countryByIso2, ibanFormatByCountry } from "@/lib/data";
 import { identifierTypeLabel } from "@/lib/directory";
+import { fitTitleWithBank } from "@/lib/seo";
 import { alternatesFor } from "@/lib/site";
 
 export const revalidate = 86400;
@@ -28,7 +29,10 @@ export async function generateMetadata({
     ? t("countryUsesIban", { length: format.length })
     : t("countryNoIban", { country: country.nameEn });
   return {
-    title: t("countryMetaTitle", { country: country.nameEn }),
+    title: fitTitleWithBank(
+      (name) => t("countryMetaTitle", { country: name }),
+      country.nameEn,
+    ),
     description: t("countryMetaDescription", {
       country: country.nameEn,
       ibanSentence,

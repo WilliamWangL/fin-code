@@ -1,10 +1,12 @@
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
+import { ApiSnippetTabs } from "@/components/api-snippet-tabs";
 import type { BreadcrumbItem } from "@/components/breadcrumb";
 import { JsonLd } from "@/components/json-ld";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -39,7 +41,10 @@ import {
   checkSwiftFormat,
 } from "@/lib/identifiers";
 import { alternatesFor, siteConfig } from "@/lib/site";
+import { fitTitleWithBank } from "@/lib/seo";
+import { lookupConfigs, type LookupType } from "@/lib/lookup";
 import { breadcrumbListJsonLd, faqPageJsonLd } from "@/lib/structured-data";
+import { cn } from "@/lib/utils";
 
 /** Bare hostname for display; null when the record has no usable website. */
 function hostnameOf(url: string): string | null {
@@ -97,6 +102,11 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
   const breadcrumbs: BreadcrumbItem[] = [
     { label: common("breadcrumbHome"), href: "/" },
     { label: tool("title"), href: config.basePath },
+    // L2 country aggregation layer in the four-level trail (L1 family ->
+    // L2 country -> L4 code); the bank (L3) is linked from the summary card.
+    ...(country
+      ? [{ label: country.nameEn, href: `/countries/${country.iso2}` }]
+      : []),
     { label: displayValue },
   ];
 
@@ -131,6 +141,38 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
 
   const typeLabel = identifierTypeLabel(common, identifier.type);
   const breakdown = breakdownFor(identifier.type, identifier.value);
+
+  // API conversion block: real request examples against the public endpoint
+  // that backs this page, plus a representative response payload.
+  const lookup = lookupConfigs[identifier.type as LookupType];
+  const apiPath = lookup ? `/${lookup.endpoint}/${displayValue}` : null;
+  const apiBase = siteConfig.apiBaseUrl;
+  const apiSnippets =
+    lookup && apiPath
+      ? {
+          curl: `curl -s "${apiBase}${apiPath}" \\\n  -H "Authorization: Bearer sk_xxx"`,
+          python: `import requests\n\nresp = requests.get(\n    "${apiBase}${apiPath}",\n    headers={"Authorization": "Bearer sk_xxx"},\n)\nprint(resp.json())`,
+          go: `req, _ := http.NewRequest("GET", "${apiBase}${apiPath}", nil)\nreq.Header.Set("Authorization", "Bearer sk_xxx")\nresp, _ := http.DefaultClient.Do(req)\ndefer resp.Body.Close()\nbody, _ := io.ReadAll(resp.Body)\nfmt.Println(string(body))`,
+        }
+      : null;
+  const apiResponse = lookup
+    ? JSON.stringify(
+        {
+          data: {
+            [lookup.valueKey]: identifier.value,
+            bank: {
+              id: "inst_123",
+              name_en: institution.nameEn,
+              country: institution.country,
+            },
+            ...(identifier.city ? { city: identifier.city } : {}),
+            status: "ACTIVE",
+          },
+        },
+        null,
+        2,
+      )
+    : "";
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -469,6 +511,29 @@ export async function IdentifierDetail({ locale, config, entry }: IdentifierDeta
         </nav>
       )}
 
+      {/* ── API conversion ─────────────────────────────────────────────── */}
+      {apiSnippets && (
+        <section aria-labelledby="identifier-api" className="mt-10">
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 sm:p-8">
+            <h2 id="identifier-api" className="text-lg font-semibold tracking-tight">
+              {detail("apiTitle")}
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">{detail("apiBody")}</p>
+            <div className="mt-4">
+              <ApiSnippetTabs snippets={apiSnippets} response={apiResponse} />
+            </div>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Link href="/register" className={cn(buttonVariants())}>
+                {common("getApiKey")}
+              </Link>
+              <Link href="/docs" className={cn(buttonVariants({ variant: "outline" }))}>
+                {common("learnMore")}
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── FAQ ────────────────────────────────────────────────────────── */}
       <section aria-labelledby="detail-faq" className="mt-10">
         <h2 id="detail-faq" className="text-xl font-semibold tracking-tight">
@@ -525,22 +590,58 @@ export async function identifierDetailMetadata(
     namespace: `tool.${config.messageNamespace}`,
   });
   if (!entry) {
-    return { title: tool("title"), alternates: alternatesFor(locale, config.basePath) };
+    // Unknown code: keep the canonical on the requested URL (never collapse
+    // it onto the family page) and stay out of the index.
+    return {
+      title: tool("title"),
+      alternates: alternatesFor(locale, `${config.basePath}/${code}`),
+      robots: { index: false, follow: true },
+    };
   }
   const country = countryByIso2[entry.institution.country];
+  const display = formatIdentifier(config.type, entry.identifier.value);
+  const bank = entry.institution.shortName || entry.institution.nameEn;
   return {
-    title: tool("metaTitleDetail", {
-      code: formatIdentifier(config.type, entry.identifier.value),
-      bank: entry.institution.nameEn,
-    }),
+    title: fitTitleWithBank(
+      (name) => tool("metaTitleDetail", { code: display, bank: name }),
+      bank,
+    ),
     description: tool("metaDescriptionDetail", {
-      code: formatIdentifier(config.type, entry.identifier.value),
+      code: display,
       bank: entry.institution.nameEn,
       country: country?.nameEn ?? entry.institution.country,
     }),
-    alternates: alternatesFor(
-      locale,
-      `${config.basePath}/${formatIdentifier(config.type, entry.identifier.value)}`,
+    alternates: alternatesFor(locale, `${config.basePath}/${display}`),
+  };
+}
+
+/**
+ * Metadata for a live API record (a code outside the static dataset). The
+ * bank name comes from the API response; the title uses the short name and
+ * the shared length budget so long institution names cannot push the brand
+ * suffix out of the search result.
+ */
+export async function liveIdentifierMetadata(
+  locale: string,
+  config: IdentifierTypeConfig,
+  opts: { code: string; bankName: string; shortName?: string | null; country: string },
+) {
+  const tool = await getTranslations({
+    locale,
+    namespace: `tool.${config.messageNamespace}`,
+  });
+  const country = countryByIso2[opts.country];
+  const bank = opts.shortName || opts.bankName;
+  return {
+    title: fitTitleWithBank(
+      (name) => tool("metaTitleDetail", { code: opts.code, bank: name }),
+      bank,
     ),
+    description: tool("metaDescriptionDetail", {
+      code: opts.code,
+      bank: opts.bankName,
+      country: country?.nameEn ?? opts.country,
+    }),
+    alternates: alternatesFor(locale, `${config.basePath}/${opts.code}`),
   };
 }

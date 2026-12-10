@@ -2,6 +2,8 @@ import auIndex from "./generated/au-institutions.json";
 import cnIndex from "./generated/cn-institutions.json";
 import gbIndex from "./generated/gb-institutions.json";
 import ieIndex from "./generated/ie-institutions.json";
+import inIndex from "./generated/in-institutions.json";
+import usIndex from "./generated/us-institutions.json";
 import { institutions as staticInstitutions } from "./banks";
 import type { Branch, Institution, InstitutionType } from "./types";
 import { firstNonBlank } from "@/lib/utils";
@@ -48,6 +50,8 @@ const generated = [
   ...(ieIndex as DirectoryIndexRow[]),
   ...(auIndex as DirectoryIndexRow[]),
   ...(cnIndex as DirectoryIndexRow[]),
+  ...(inIndex as DirectoryIndexRow[]),
+  ...(usIndex as DirectoryIndexRow[]),
 ];
 
 const SUFFIX_TOKENS = new Set([
