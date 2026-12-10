@@ -1,6 +1,6 @@
-import { Landmark } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
+import { BrandMark, BrandWordmark } from "@/components/brand-logo";
 import { Link } from "@/i18n/navigation";
 
 export async function SiteFooter() {
@@ -57,10 +57,8 @@ export async function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-2">
             <div className="flex items-center gap-2 font-semibold">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Landmark className="h-4 w-4" aria-hidden />
-              </span>
-              <span className="text-lg tracking-tight">{t("common.siteName")}</span>
+              <BrandMark />
+              <BrandWordmark name={t("common.siteName")} />
             </div>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">
               {t("common.tagline")}
