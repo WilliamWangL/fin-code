@@ -12,8 +12,10 @@ import { BinChecker } from "./bin-checker";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "tool" });
@@ -23,10 +25,14 @@ export async function generateMetadata({
   const alternates = alternatesFor(locale, "/bin-checker");
   const title = t("binMetaTitle");
   const description = t("binMetaDescription");
+  // A prefilled lookup (?bin=...) is a result state, not a landing page.
+  const query = await searchParams;
+  const hasLookup = Boolean(query.bin);
   return {
     title,
     description,
     alternates,
+    ...(hasLookup ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "website",
       url: alternates.canonical,

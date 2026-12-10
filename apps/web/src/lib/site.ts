@@ -47,6 +47,20 @@ export const localeNames: Record<string, string> = {
 };
 
 /**
+ * hreflang code for a UI locale. Simplified Chinese must be announced as
+ * zh-Hans (Google maps bare "zh" ambiguously); every other locale is already
+ * a valid BCP47 language tag.
+ */
+export function hreflangFor(locale: string): string {
+  return locale === "zh" ? "zh-Hans" : locale;
+}
+
+/** <html lang> value: the region-qualified BCP47 tag for the UI locale. */
+export function htmlLangFor(locale: string): string {
+  return locale === "zh" ? "zh-CN" : locale;
+}
+
+/**
  * Build locale-aware alternates (hreflang + canonical) for a page path.
  * `path` is the un-prefixed route, e.g. "/swift-codes/ICBKCNBJ".
  */
@@ -55,7 +69,7 @@ export function alternatesFor(locale: string, path: string) {
   const suffix = clean === "/" ? "" : clean;
   const languages: Record<string, string> = {};
   for (const alt of siteConfig.locales) {
-    languages[alt] = `/${alt}${suffix}`;
+    languages[hreflangFor(alt)] = `/${alt}${suffix}`;
   }
   languages["x-default"] = `/${siteConfig.defaultLocale}${suffix}`;
   return {

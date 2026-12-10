@@ -130,6 +130,93 @@ export async function fetchIfsc(code: string): Promise<ApiIfscData | null> {
   return envelope?.data ?? null;
 }
 
+/** BankSummary shared by the typed identifier endpoints (SNAKE_CASE). */
+export interface ApiBankSummary {
+  id: string;
+  name_en: string;
+  name_local?: string | null;
+  short_name?: string | null;
+  country: string;
+  website?: string | null;
+}
+
+interface ApiSourceInfo {
+  name: string;
+  source_type?: string;
+}
+
+export interface ApiSwiftData {
+  swift_code: string;
+  bic?: string | null;
+  bank: ApiBankSummary;
+  city?: string | null;
+  status?: string;
+  source?: ApiSourceInfo;
+}
+
+/** Live SWIFT/BIC lookup; null when unknown or unreachable. */
+export async function fetchSwift(code: string): Promise<ApiSwiftData | null> {
+  const envelope = await apiFetch<ApiEnvelope<ApiSwiftData>>(
+    `/v1/swift/${encodeURIComponent(code)}`,
+  );
+  return envelope?.data ?? null;
+}
+
+export interface ApiRoutingData {
+  routing_number: string;
+  checksum_valid?: boolean;
+  bank: ApiBankSummary;
+  city?: string | null;
+  state?: string | null;
+  status?: string;
+  source?: ApiSourceInfo;
+}
+
+/** Live ABA routing-number lookup; null when unknown or unreachable. */
+export async function fetchRouting(number: string): Promise<ApiRoutingData | null> {
+  const envelope = await apiFetch<ApiEnvelope<ApiRoutingData>>(
+    `/v1/routing/${encodeURIComponent(number)}`,
+  );
+  return envelope?.data ?? null;
+}
+
+export interface ApiBsbData {
+  bsb: string;
+  formatted?: string;
+  bank: ApiBankSummary;
+  branch?: string | null;
+  city?: string | null;
+  state?: string | null;
+  status?: string;
+  source?: ApiSourceInfo;
+}
+
+/** Live BSB lookup; null when unknown or unreachable. */
+export async function fetchBsb(code: string): Promise<ApiBsbData | null> {
+  const envelope = await apiFetch<ApiEnvelope<ApiBsbData>>(
+    `/v1/bsb/${encodeURIComponent(code)}`,
+  );
+  return envelope?.data ?? null;
+}
+
+export interface ApiCnapsData {
+  cnaps: string;
+  bank_code?: string | null;
+  bank: ApiBankSummary;
+  branch?: string | null;
+  city?: string | null;
+  status?: string;
+  source?: ApiSourceInfo;
+}
+
+/** Live CNAPS lookup; null when unknown or unreachable. */
+export async function fetchCnaps(code: string): Promise<ApiCnapsData | null> {
+  const envelope = await apiFetch<ApiEnvelope<ApiCnapsData>>(
+    `/v1/cnaps/${encodeURIComponent(code)}`,
+  );
+  return envelope?.data ?? null;
+}
+
 export interface BranchPage {
   branches: ApiBranch[];
   nextCursor: string | null;

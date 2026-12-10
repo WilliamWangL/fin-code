@@ -76,7 +76,8 @@
       "INSTITUTION_CODE": "金融機関コード",
       "IBAN": "IBAN"
     },
-    "localIdentifier": "ローカル識別子"
+    "localIdentifier": "ローカル識別子",
+    "browseByCountry": "国別に探す"
   },
   "nav": {
     "products": "プロダクト",
@@ -230,5 +231,10 @@
     "description": "お探しのページは存在しないか、識別子がデータセットに含まれていません。ページは検証可能な識別子についてのみ生成されます。",
     "suggestions": "人気ツール",
     "back": "ホームに戻る"
+  },
+  "detail": {
+    "apiTitle": "API でこのデータを取得",
+    "apiBody": "FinCode REST API でこのコードをプログラムから照会できます。開発向けの無料枠があります。",
+    "apiResponse": "レスポンス例"
   }
 }

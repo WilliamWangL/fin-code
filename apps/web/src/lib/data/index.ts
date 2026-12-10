@@ -1,7 +1,8 @@
-import { directory } from "./directory";
+import { directory, institutionForLiveBank } from "./directory";
 import { countries, countryByIso2 } from "./countries";
 import { ibanFormats, ibanFormatByCountry } from "./iban-formats";
 import { sourceById, dataSources } from "./sources";
+import { topBanksFor, TOP_BANK_FAMILIES, type TopBankRow } from "./top-banks";
 import type {
   Country,
   Identifier,
@@ -32,6 +33,62 @@ const identifierEntries: IdentifierEntry[] = institutions.flatMap((institution) 
   institution.identifiers.map((identifier) => ({ identifier, institution })),
 );
 
+// ── Top-bank merge (pSEO) ───────────────────────────────────────────────────
+// Fold the exported top-N representative codes into the identifier index so
+// the detail pages, generateStaticParams and sitemaps all pick them up. The
+// hand-curated static dataset wins on any type:value collision.
+
+/**
+ * Resolve the directory institution behind a top-bank row. The exported slug
+ * is the database slug; static records folded by name keep their hand-authored
+ * slug, so fall back to normalised-name / local-name matching.
+ */
+export function institutionForTopBank(row: TopBankRow): Institution | undefined {
+  if (row.slug) {
+    const bySlug = institutionBySlug[row.slug];
+    if (bySlug) return bySlug;
+  }
+  const byName = institutionForLiveBank(row.nameEn, row.country);
+  if (byName) return byName;
+  if (row.nameLocal) {
+    const byLocal = institutions.find(
+      (institution) =>
+        institution.country === row.country &&
+        institution.nameLocal === row.nameLocal,
+    );
+    if (byLocal) return byLocal;
+  }
+  return undefined;
+}
+
+const seenIdentifierKeys = new Set(
+  identifierEntries.map(
+    (entry) => `${entry.identifier.type}:${entry.identifier.value}`,
+  ),
+);
+for (const type of TOP_BANK_FAMILIES) {
+  for (const row of topBanksFor(type)) {
+    const institution = institutionForTopBank(row);
+    // Unresolved rows still surface on the L1 table and in the sitemap; the
+    // detail page then hydrates them from the live API.
+    if (!institution) continue;
+    const value = normalizeIdentifier(type, row.code);
+    const key = `${type}:${value}`;
+    if (seenIdentifierKeys.has(key)) continue;
+    seenIdentifierKeys.add(key);
+    identifierEntries.push({
+      identifier: {
+        type,
+        value,
+        city: row.city ?? undefined,
+        sourceId: row.sourceId,
+        verified: row.verified,
+      },
+      institution,
+    });
+  }
+}
+
 const identifierIndex = new Map<string, IdentifierEntry>();
 for (const entry of identifierEntries) {
   identifierIndex.set(`${entry.identifier.type}:${entry.identifier.value}`, entry);
@@ -56,6 +113,32 @@ export function listIdentifiersByCountry(
     (entry) =>
       entry.identifier.type === type && entry.institution.country === country,
   );
+}
+
+/**
+ * Codes to submit for one family: the resolved identifier index plus every
+ * exported top-bank code, even when its institution could not be resolved
+ * (e.g. US routing rows with no directory record). Those unresolved codes
+ * still render on demand through the live API, so they belong in the sitemap
+ * although they are not prerendered at build time.
+ */
+export function listSitemapCodes(
+  type: IdentifierType,
+): { value: string; sourceId: string }[] {
+  const seen = new Set<string>();
+  const out: { value: string; sourceId: string }[] = [];
+  for (const entry of listIdentifiers(type)) {
+    if (seen.has(entry.identifier.value)) continue;
+    seen.add(entry.identifier.value);
+    out.push({ value: entry.identifier.value, sourceId: entry.identifier.sourceId });
+  }
+  for (const row of topBanksFor(type)) {
+    const value = normalizeIdentifier(type, row.code);
+    if (seen.has(value)) continue;
+    seen.add(value);
+    out.push({ value, sourceId: row.sourceId });
+  }
+  return out;
 }
 
 export function hrefForIdentifier(

@@ -10,7 +10,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { routing } from "@/i18n/routing";
-import { alternatesFor, siteConfig } from "@/lib/site";
+import { alternatesFor, htmlLangFor, siteConfig } from "@/lib/site";
 
 import "../globals.css";
 
@@ -37,11 +37,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "home" });
+  // The default title is not passed through the template, so it carries the
+  // brand suffix itself; page titles get it from `template`.
+  const brandedTitle = `${t("metaTitle")} | ${siteConfig.name}`;
 
   return {
     metadataBase: new URL(siteConfig.url),
     title: {
-      default: t("metaTitle"),
+      default: brandedTitle,
       template: `%s | ${siteConfig.name}`,
     },
     description: t("metaDescription"),
@@ -50,13 +53,13 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       siteName: siteConfig.name,
-      title: t("metaTitle"),
+      title: brandedTitle,
       description: t("metaDescription"),
       locale,
     },
     twitter: {
       card: "summary_large_image",
-      title: t("metaTitle"),
+      title: brandedTitle,
       description: t("metaDescription"),
     },
     robots: {
@@ -81,7 +84,7 @@ export default async function LocaleLayout({
   const t = await getTranslations({ locale, namespace: "common" });
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={htmlLangFor(locale)} suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

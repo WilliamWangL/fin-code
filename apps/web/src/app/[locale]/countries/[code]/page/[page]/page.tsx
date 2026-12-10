@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CountryDetail } from "@/components/country-detail";
 import { countries, countryByIso2, ibanFormatByCountry, institutions } from "@/lib/data";
 import { paginate, parsePageSegment } from "@/lib/pagination";
+import { fitTitleWithBank } from "@/lib/seo";
 import { alternatesFor } from "@/lib/site";
 
 export const revalidate = 86400;
@@ -42,7 +43,10 @@ export async function generateMetadata({
   const t = await getTranslations({ locale, namespace: "countries" });
   const format = ibanFormatByCountry[country.iso2];
   return {
-    title: t("countryPageMetaTitle", { country: country.nameEn, page: parsed }),
+    title: fitTitleWithBank(
+      (name) => t("countryPageMetaTitle", { country: name, page: parsed }),
+      country.nameEn,
+    ),
     description: t("countryMetaDescription", {
       country: country.nameEn,
       ibanSentence: format

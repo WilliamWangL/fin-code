@@ -76,7 +76,8 @@
       "INSTITUTION_CODE": "Mã tổ chức",
       "IBAN": "IBAN"
     },
-    "localIdentifier": "Mã định danh nội địa"
+    "localIdentifier": "Mã định danh nội địa",
+    "browseByCountry": "Duyệt theo quốc gia"
   },
   "nav": {
     "products": "Sản phẩm",
@@ -230,5 +231,10 @@
     "description": "Trang bạn tìm không tồn tại hoặc mã định danh không có trong bộ dữ liệu của chúng tôi. Trang chỉ được tạo cho các mã định danh có thể xác minh.",
     "suggestions": "Công cụ phổ biến",
     "back": "Về trang chủ"
+  },
+  "detail": {
+    "apiTitle": "Lấy dữ liệu này qua API",
+    "apiBody": "Tra cứu mã này bằng lập trình với API REST FinCode. Có gói miễn phí cho phát triển.",
+    "apiResponse": "Ví dụ phản hồi"
   }
 }

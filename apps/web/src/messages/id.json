@@ -76,7 +76,8 @@
       "INSTITUTION_CODE": "Kode institusi",
       "IBAN": "IBAN"
     },
-    "localIdentifier": "Pengenal lokal"
+    "localIdentifier": "Pengenal lokal",
+    "browseByCountry": "Jelajahi menurut negara"
   },
   "nav": {
     "products": "Produk",
@@ -230,5 +231,10 @@
     "description": "Halaman yang Anda cari tidak ada atau pengenal tersebut tidak ada dalam kumpulan data kami. Halaman hanya dibuat untuk pengenal yang dapat kami verifikasi.",
     "suggestions": "Alat populer",
     "back": "Kembali ke beranda"
+  },
+  "detail": {
+    "apiTitle": "Dapatkan data ini melalui API",
+    "apiBody": "Kueri kode ini secara terprogram dengan API REST FinCode. Tersedia tier gratis untuk pengembangan.",
+    "apiResponse": "Contoh respons"
   }
 }

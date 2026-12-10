@@ -21,8 +21,10 @@ import { IbanValidator } from "./iban-validator";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "tool" });
@@ -31,10 +33,14 @@ export async function generateMetadata({
   const alternates = alternatesFor(locale, "/iban-checker");
   const title = t("ibanMetaTitle");
   const description = t("ibanMetaDescription");
+  // A prefilled validation (?iban=...) is a result state, not a landing page.
+  const query = await searchParams;
+  const hasLookup = Boolean(query.iban);
   return {
     title,
     description,
     alternates,
+    ...(hasLookup ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "website",
       url: alternates.canonical,

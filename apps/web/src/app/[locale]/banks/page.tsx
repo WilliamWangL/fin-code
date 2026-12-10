@@ -39,15 +39,23 @@ function topBanksByCountry(): { top: Institution[]; counts: Map<string, number> 
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "banks" });
+  // Filter/search variants (?q= / ?country=) are dynamic result states, not
+  // landing pages: keep them crawlable for link equity but out of the index.
+  // The canonical stays on the parameter-free directory URL.
+  const query = await searchParams;
+  const filtered = Boolean(query.q || query.country);
   return {
     title: t("metaTitle"),
     description: t("metaDescription"),
     alternates: alternatesFor(locale, "/banks"),
+    ...(filtered ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

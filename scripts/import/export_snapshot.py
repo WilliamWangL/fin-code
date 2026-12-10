@@ -11,6 +11,11 @@ Produces, for each country in --countries:
   2. <web>/public/data/branches/<key>.json (top-3 banks only)
      Full branch list per institution (lazy-loaded by the branch explorer).
      Stale <iso>-*.json files from previous runs are pruned per country.
+  3. <web>/src/lib/data/generated/<family>-top-banks.json
+     The 50 biggest institutions per identifier family (branch count as the
+     fame proxy; routing numbers rank by directory row count), each with one
+     representative code. These rows drive the L1 directory tables and the
+     family sitemaps on the website.
 
 Read-only against the database. Re-runnable: output is deterministic for the
 same DB state, and files are overwritten in place.
@@ -26,7 +31,7 @@ Usage:
   python3 export_snapshot.py [--countries AU,CN] [--host H] [--port P]
                              [--user U] [--password PW]
                              [--database DB] [--web ROOT]
-Defaults: --countries AU,CN,GB,IE, targeting the dev stack
+Defaults: --countries AU,CN,GB,IE,IN,US, targeting the dev stack
 (127.0.0.1:3307 fincode/fincode_dev).
 """
 
@@ -43,13 +48,27 @@ from pathlib import Path
 
 from static_contract import website_static_slugs
 
-# Branch identifier type joined onto each branch row, per country.
+# Branch identifier type joined onto each branch row, per country, plus the
+# website source-registry id (apps/web/src/lib/data/sources.ts) the exported
+# codes are attributed to.
 COUNTRY_CONFIG = {
-    "AU": {"identifier_type": "BSB"},
-    "CN": {"identifier_type": "CNAPS"},
-    "GB": {"identifier_type": "SORT_CODE"},
-    "IE": {"identifier_type": "SORT_CODE"},
+    "AU": {"identifier_type": "BSB", "source_id": "src-auspaynet"},
+    "CN": {"identifier_type": "CNAPS", "source_id": "src-pboc-cnaps"},
+    "GB": {"identifier_type": "SORT_CODE", "source_id": "src-pay-uk"},
+    "IE": {"identifier_type": "SORT_CODE", "source_id": "src-pay-uk"},
+    "IN": {"identifier_type": "IFSC", "source_id": "src-rbi-ifsc"},
+    "US": {"identifier_type": "ABA_ROUTING", "source_id": "src-aba-registrar"},
 }
+
+# Identifier family -> top-banks file stem and source attribution.
+FAMILY_FILES = {
+    "SORT_CODE": "sort-code",
+    "BSB": "bsb",
+    "IFSC": "ifsc",
+    "CNAPS": "cnaps",
+    "ABA_ROUTING": "routing",
+}
+TOP_BANKS_PER_FAMILY = 50
 
 # Website slugs of the hand-curated static dataset (banks.ts) per country.
 # The export warns when one is missing from the database - the website merge
@@ -62,6 +81,7 @@ STATIC_SLUGS = {
     "CN": {"icbc", "bank-of-china", "china-construction-bank",
            "agricultural-bank-of-china", "bank-of-communications",
            "china-merchants-bank", "psbc"},
+    "IN": {"state-bank-of-india", "hdfc-bank", "icici-bank", "axis-bank"},
 }
 
 TOP_SNAPSHOTS_PER_COUNTRY = 3
@@ -89,13 +109,34 @@ SELECT bb.institution_id,
        bb.address,
        bb.postal_code,
        bi.identifier_value,
-       bb.id
+       bb.id,
+       bi.status
 FROM bank_branch bb
 JOIN financial_institution fi ON fi.id = bb.institution_id
 JOIN country c ON c.id = fi.country_id
 LEFT JOIN bank_identifier bi ON bi.branch_id = bb.id AND bi.identifier_type = '%s'
 WHERE c.iso2 = '%s'
 ORDER BY bb.institution_id, bb.id
+"""
+
+# Routing numbers live in their own directory table (one row per code, no
+# bank_branch join). Rank institutions by code count; the representative code
+# is the lowest routing number and the city travels with it.
+ROUTING_TOP_SQL = """
+SELECT MAX(COALESCE(fi.slug, '')),
+       MAX(COALESCE(fi.name_en, rd.bank_name)),
+       MAX(fi.name_local),
+       MAX(COALESCE(fi.short_name, rd.bank_name)),
+       COUNT(*) AS cnt,
+       MIN(rd.routing_number),
+       SUBSTRING_INDEX(GROUP_CONCAT(rd.city ORDER BY rd.routing_number SEPARATOR ','), ',', 1),
+       MAX(rd.checksum_valid)
+FROM bank_routing_directory rd
+LEFT JOIN financial_institution fi ON fi.id = rd.institution_id
+WHERE rd.record_status = 'ACTIVE'
+GROUP BY COALESCE(CAST(rd.institution_id AS CHAR), rd.bank_name)
+ORDER BY cnt DESC, MIN(rd.routing_number)
+LIMIT %d
 """
 
 # Strip characters that would break the mysql --batch TSV contract.
@@ -161,8 +202,12 @@ def run_sql(args: argparse.Namespace, sql: str) -> list[list[str]]:
 
 
 def export_country(args: argparse.Namespace, iso2: str,
-                   branch_dir: Path, generated_dir: Path) -> None:
-    """Export one country's index + top-3 branch snapshots."""
+                   branch_dir: Path, generated_dir: Path) -> list[dict]:
+    """Export one country's index + top-3 branch snapshots.
+
+    Returns the family top-bank candidates (one per institution that carries
+    a representative code); main() ranks them across countries per family.
+    """
     cfg = COUNTRY_CONFIG[iso2]
     prefix = iso2.lower()
     warnings: list[str] = []
@@ -212,6 +257,7 @@ def export_country(args: argparse.Namespace, iso2: str,
                 "address": clean(row[5]) or None,
                 "postalCode": clean(row[6]) or None,
                 "code": clean(row[7]) or None,
+                "codeStatus": clean(row[9]) or None,
             }
         )
 
@@ -288,6 +334,7 @@ def export_country(args: argparse.Namespace, iso2: str,
         inst["snapshotKey"] = inst["key"] if inst["key"] in snapshot_keys else None
 
     index = []
+    candidates: list[dict] = []
     for inst in institutions.values():
         rows = branches_by_key.get(inst["key"], [])
         inst["branchesCount"] = len(rows)
@@ -305,6 +352,24 @@ def export_country(args: argparse.Namespace, iso2: str,
                 encoding="utf-8",
             )
         index.append(inst)
+        # Top-bank candidate: the first branch carrying a code (rows follow
+        # branch id order, so this is the head office / main code).
+        coded = next((row for row in rows if row.get("code")), None)
+        if coded:
+            candidates.append(
+                {
+                    "code": coded["code"],
+                    "slug": inst["slug"],
+                    "nameEn": inst["nameEn"] or inst["nameLocal"] or inst["slug"],
+                    "nameLocal": inst["nameLocal"],
+                    "shortName": inst["shortName"] or inst["nameEn"] or inst["nameLocal"] or inst["slug"],
+                    "country": iso2,
+                    "city": coded["city"],
+                    "verified": coded.get("codeStatus") == "ACTIVE",
+                    "sourceId": cfg["source_id"],
+                    "branchesCount": inst["branchesCount"],
+                }
+            )
 
     # Drop stale per-country branch files (e.g. banks that fell out of top-N).
     for stale in branch_dir.glob(f"{prefix}-*.json"):
@@ -339,12 +404,49 @@ def export_country(args: argparse.Namespace, iso2: str,
     print(f"[{iso2}] index:        {index_file}")
     for warning in warnings:
         print(f"[{iso2}] WARNING: {warning}", file=sys.stderr)
+    return candidates
+
+
+def export_routing_top(args: argparse.Namespace) -> list[dict]:
+    """Top routing-number institutions straight from the directory table."""
+    candidates: list[dict] = []
+    for row in run_sql(args, ROUTING_TOP_SQL % TOP_BANKS_PER_FAMILY):
+        code = clean(row[5])
+        if not code:
+            continue
+        candidates.append(
+            {
+                "code": code,
+                "slug": clean(row[0]) or None,
+                "nameEn": clean(row[1]),
+                "nameLocal": clean(row[2]) or None,
+                "shortName": clean(row[3]) or clean(row[1]),
+                "country": "US",
+                "city": clean(row[6]) or None,
+                "verified": clean(row[7]) == "1",
+                "sourceId": COUNTRY_CONFIG["US"]["source_id"],
+                "branchesCount": int(clean(row[4]) or 0),
+            }
+        )
+    return candidates
+
+
+def write_family_top(generated_dir: Path, family: str, candidates: list[dict]) -> None:
+    """Rank candidates by scale and keep the top N for one identifier family."""
+    ranked = sorted(
+        candidates,
+        key=lambda item: (-item["branchesCount"], item["nameEn"] or ""),
+    )[:TOP_BANKS_PER_FAMILY]
+    stem = FAMILY_FILES[family]
+    out = generated_dir / f"{stem}-top-banks.json"
+    out.write_text(json.dumps(ranked, ensure_ascii=False), encoding="utf-8")
+    print(f"[{family}] top banks: {len(ranked)} -> {out}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--countries", default=os.environ.get("SNAPSHOT_COUNTRIES", "AU,CN,GB,IE"),
-                        help="comma-separated ISO2 list (default AU,CN,GB,IE)")
+    parser.add_argument("--countries", default=os.environ.get("SNAPSHOT_COUNTRIES", "AU,CN,GB,IE,IN,US"),
+                        help="comma-separated ISO2 list (default AU,CN,GB,IE,IN,US)")
     parser.add_argument("--host", default=os.environ.get("MYSQL_HOST", "127.0.0.1"))
     parser.add_argument("--port", default=os.environ.get("MYSQL_PORT", "3307"))
     parser.add_argument("--user", default=os.environ.get("MYSQL_USER", "fincode"))
@@ -364,9 +466,19 @@ def main() -> None:
     generated_dir = Path(args.web) / "src" / "lib" / "data" / "generated"
     generated_dir.mkdir(parents=True, exist_ok=True)
 
+    family_candidates: dict[str, list[dict]] = {}
     for iso2 in countries:
-        export_country(args, iso2, branch_dir, generated_dir)
+        candidates = export_country(args, iso2, branch_dir, generated_dir)
+        family = COUNTRY_CONFIG[iso2]["identifier_type"]
+        family_candidates.setdefault(family, []).extend(candidates)
     print(f"branch files kept under {branch_dir}")
+
+    # Routing numbers are not attached to bank_branch rows; rank them from
+    # their own directory table instead of the per-country candidates.
+    family_candidates["ABA_ROUTING"] = export_routing_top(args)
+    for family, candidates in family_candidates.items():
+        if family in FAMILY_FILES:
+            write_family_top(generated_dir, family, candidates)
 
 
 if __name__ == "__main__":

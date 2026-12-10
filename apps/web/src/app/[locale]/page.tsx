@@ -62,7 +62,10 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "home" });
   return {
-    title: t("metaTitle"),
+    // The index page colocated with the layout does not inherit the layout's
+    // title.template (it only applies to nested segments), so carry the brand
+    // suffix explicitly, exactly like the layout's default title.
+    title: { absolute: `${t("metaTitle")} | ${siteConfig.name}` },
     description: t("metaDescription"),
     alternates: alternatesFor(locale, "/"),
   };
