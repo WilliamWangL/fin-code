@@ -160,6 +160,8 @@ export function hrefForIdentifier(
       return `/ifsc/${value}`;
     case "CNAPS":
       return `/cnaps/${value}`;
+    case "BANK_CODE":
+      return `/blz/${value}`;
     case "IBAN":
       return `/iban/${country ?? value.slice(0, 2)}`;
     default:

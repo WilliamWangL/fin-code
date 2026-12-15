@@ -51,6 +51,12 @@ bank_swift_code_directory  auxiliary: one row per unique BIC (~3.0k) so the
                            would pick a retail branch town).
 iban_bank_code_map         auxiliary: one row per (DE, BLZ) with a BIC (~3.4k),
                            the lookup table behind GET /v1/iban/{iban}.
+financial_institution      one row per unique bank name (~2.1k) so the /banks
+                           directory lists German banks (export_snapshot.py).
+bank_branch                one row per (institution, city); the BLZ file has
+                           no branch captions, the city is the branch point.
+bank_identifier            BANK_CODE per BLZ on its branch; SWIFT per unique
+                           BIC on the head branch (uk type+value is unique).
 data_source                provenance row (guarded, re-runnable).
 
 The generated JSON carries one row per BLZ plus the validity window of the
@@ -58,8 +64,10 @@ source file; the /blz page renders the top rows at build time and lazy-loads
 the full index from /api/directory/blz-index.
 
 Re-runnable: a defensive pre-clean removes the DE rows of a previous run
-before insert. No financial_institution rows are created - the lookups answer
-straight from the directory tables.
+(directory tables and institution layer) before insert. Slugs follow the V17
+backfill rule scoped to DE, with the website static-slug contract: published
+static slugs are never shadowed, and deutsche-bank / commerzbank are restored
+onto their directory rows so the static pages fold by name and re-query live.
 
 Usage:
   python3 scripts/import/import_blz.py [--data DIR] [--out FILE]
@@ -77,6 +85,8 @@ import unicodedata
 from collections import Counter
 from datetime import date
 from pathlib import Path
+
+from static_contract import website_static_slugs
 
 SOURCE_NAME = "German Bankleitzahlen (Deutsche Bundesbank BLZ file)"
 SOURCE_PROVIDER = "Deutsche Bundesbank"
@@ -213,7 +223,229 @@ def build_sql(primary: list[dict[str, str]], bic_rows: list[dict[str, str]],
         )
 
     parts.append("COMMIT;\n")
+    parts.append(build_institution_sql(primary))
     return "\n".join(parts)
+
+
+def build_institution_sql(primary: list[dict[str, str]]) -> str:
+    """Institution layer for the /banks directory (mirrors import_sortcodes).
+
+    Name joins use utf8mb4_bin: the schema collation is accent/case
+    insensitive, so case-variant captions ("DZ BANK" / "DZ Bank") would
+    fan out one staged code onto two institutions and trip the identifier
+    unique key. The export merge layer folds such variants for display.
+    """
+    parts: list[str] = []
+    institutions: dict[str, str] = {}
+    for r in primary:
+        institutions.setdefault(
+            r["name"], "CENTRAL_BANK" if r["name"] == "Bundesbank" else "BANK")
+
+    parts.append(
+        "\n"
+        "-- -----------------------------------------------------------------\n"
+        "-- Institution layer: one financial_institution per unique bank name,\n"
+        "-- one bank_branch per (name, city), BANK_CODE identifier per BLZ and\n"
+        "-- one SWIFT identifier per unique BIC (head branch). Feeds the /banks\n"
+        "-- directory via export_snapshot.py --countries DE.\n"
+        "-- -----------------------------------------------------------------\n"
+        "UPDATE country SET local_identifier_type = 'BANK_CODE' WHERE iso2 = 'DE';\n"
+        "SET @de_id := (SELECT id FROM country WHERE iso2 = 'DE' LIMIT 1);\n"
+        "SET @src_id := (SELECT id FROM data_source WHERE name = "
+        f"{sql_str(SOURCE_NAME)} ORDER BY id LIMIT 1);\n"
+        "\n"
+        "-- Defensive pre-clean of the institution layer (identifiers ->\n"
+        "-- branches -> institutions), scoped to this import's source.\n"
+        "START TRANSACTION;\n"
+        "DELETE bi FROM bank_identifier bi\n"
+        "JOIN financial_institution fi ON fi.id = bi.institution_id\n"
+        "WHERE fi.country_id = @de_id\n"
+        "  AND bi.identifier_type IN ('BANK_CODE', 'SWIFT')\n"
+        "  AND bi.source_id = @src_id;\n"
+        "DELETE bb FROM bank_branch bb\n"
+        "JOIN financial_institution fi ON fi.id = bb.institution_id\n"
+        "WHERE fi.country_id = @de_id\n"
+        "  AND NOT EXISTS (SELECT 1 FROM bank_identifier bi WHERE bi.branch_id = bb.id);\n"
+        "DELETE fi FROM financial_institution fi\n"
+        "WHERE fi.country_id = @de_id\n"
+        "  AND NOT EXISTS (SELECT 1 FROM bank_identifier bi WHERE bi.institution_id = fi.id);\n"
+        "COMMIT;\n"
+    )
+
+    # A previously failed run can leave the throwaway join index behind.
+    parts.append(
+        "-- Drop a leftover throwaway join index from an aborted run.\n"
+        "SET @drop_idx := IF(EXISTS(SELECT 1 FROM information_schema.statistics\n"
+        "         WHERE table_schema = DATABASE() AND table_name = 'bank_branch'\n"
+        "           AND index_name = 'idx_blz_import_join'),\n"
+        "  'ALTER TABLE bank_branch DROP INDEX idx_blz_import_join', 'SELECT 1');\n"
+        "PREPARE stmt FROM @drop_idx; EXECUTE stmt; DEALLOCATE PREPARE stmt;\n"
+    )
+
+    parts.append(
+        "-- Staging table: one row per primary BLZ.\n"
+        "CREATE TEMPORARY TABLE tmp_blz_code (\n"
+        "    blz         CHAR(8)      NOT NULL PRIMARY KEY,\n"
+        "    inst_name   VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n"
+        "    branch_name VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n"
+        "    city        VARCHAR(100) NOT NULL,\n"
+        "    plz         VARCHAR(20)  NOT NULL,\n"
+        "    bic         VARCHAR(11)  NULL,\n"
+        "    KEY idx_tmp_blz_inst (inst_name)\n"
+        ") ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;\n"
+    )
+    batch: list[str] = []
+    for r in sorted(primary, key=lambda r: r["blz"]):
+        branch = r["city"] or r["name"]
+        batch.append(
+            f"({sql_str(r['blz'])},{sql_str(r['name'])},{sql_str(branch)},"
+            f"{sql_str(r['city'])},{sql_str(r['plz'])},"
+            f"{sql_str(r['bic']) if r['bic'] else 'NULL'})"
+        )
+        if len(batch) >= BATCH:
+            parts.append("INSERT INTO tmp_blz_code VALUES\n  " + ",\n  ".join(batch) + ";\n")
+            batch = []
+    if batch:
+        parts.append("INSERT INTO tmp_blz_code VALUES\n  " + ",\n  ".join(batch) + ";\n")
+
+    inst_batch = [
+        f"({sql_str(name)},{sql_str(name)},{sql_str(name)},{sql_str(name)},"
+        f"{sql_str(name[:64])},@de_id,{sql_str(inst_type)},'ACTIVE')"
+        for name, inst_type in institutions.items()
+    ]
+    parts.append("START TRANSACTION;\n")
+    for i in range(0, len(inst_batch), BATCH):
+        parts.append(
+            "INSERT INTO financial_institution (legal_name, name_en, name_local, name_norm,\n"
+            "                                   short_name, country_id, institution_type, status) VALUES\n  "
+            + ",\n  ".join(inst_batch[i:i + BATCH]) + ";\n"
+        )
+
+    parts.append(
+        "\n"
+        "-- Branch points: one per (institution, city); several BLZs of the\n"
+        "-- same town collapse onto one branch and carry several codes.\n"
+        "INSERT INTO bank_branch (institution_id, branch_name, city, postal_code, status)\n"
+        "SELECT fi.id, t.branch_name, MIN(t.city), MIN(t.plz), 'ACTIVE'\n"
+        "FROM tmp_blz_code t\n"
+        "JOIN financial_institution fi\n"
+        "  ON fi.name_en = t.inst_name COLLATE utf8mb4_bin AND fi.country_id = @de_id\n"
+        "GROUP BY fi.id, t.branch_name;\n"
+        "COMMIT;\n"
+        "\n"
+        "-- Throwaway join index for the identifier back-fill.\n"
+        "ALTER TABLE bank_branch ADD INDEX idx_blz_import_join\n"
+        "    (institution_id, branch_name);\n"
+        "\n"
+        "START TRANSACTION;\n"
+        "-- BLZ identifiers, one per staged code, linked back to the branch.\n"
+        "INSERT INTO bank_identifier (institution_id, branch_id, identifier_type, identifier_value,\n"
+        "                             country_code, status, source_id)\n"
+        "SELECT fi.id, bb.id, 'BANK_CODE', t.blz, 'DE', 'ACTIVE', @src_id\n"
+        "FROM tmp_blz_code t\n"
+        "JOIN financial_institution fi\n"
+        "  ON fi.name_en = t.inst_name COLLATE utf8mb4_bin AND fi.country_id = @de_id\n"
+        "JOIN bank_branch bb ON bb.institution_id = fi.id AND bb.branch_name = t.branch_name COLLATE utf8mb4_bin;\n"
+        "\n"
+        "-- SWIFT companions: uk_bank_identifier_type_value allows one row per\n"
+        "-- BIC, so attach it to the head branch (lowest BLZ carrying it).\n"
+        "-- A temporary table cannot be referenced twice in one query, hence\n"
+        "-- the separate head-code staging table.\n"
+        "CREATE TEMPORARY TABLE tmp_blz_head (\n"
+        "    bic VARCHAR(11) NOT NULL PRIMARY KEY,\n"
+        "    blz CHAR(8)     NOT NULL\n"
+        ") ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;\n"
+        "INSERT INTO tmp_blz_head\n"
+        "SELECT bic, MIN(blz) FROM tmp_blz_code WHERE bic IS NOT NULL GROUP BY bic;\n"
+        "INSERT INTO bank_identifier (institution_id, branch_id, identifier_type, identifier_value,\n"
+        "                             country_code, status, source_id)\n"
+        "SELECT fi.id, bb.id, 'SWIFT', t.bic, 'DE', 'ACTIVE', @src_id\n"
+        "FROM tmp_blz_head h\n"
+        "JOIN tmp_blz_code t ON t.blz = h.blz\n"
+        "JOIN financial_institution fi\n"
+        "  ON fi.name_en = t.inst_name COLLATE utf8mb4_bin AND fi.country_id = @de_id\n"
+        "JOIN bank_branch bb ON bb.institution_id = fi.id AND bb.branch_name = t.branch_name COLLATE utf8mb4_bin;\n"
+        "COMMIT;\n"
+        "\n"
+        "ALTER TABLE bank_branch DROP INDEX idx_blz_import_join;\n"
+        "DROP TEMPORARY TABLE tmp_blz_code;\n"
+        "DROP TEMPORARY TABLE tmp_blz_head;\n"
+    )
+
+    # Slug back-fill (V17 rule) scoped to the new DE rows.
+    parts.append(
+        "\n"
+        "-- Slug back-fill for the new institutions (V17 rule, DE scope).\n"
+        "UPDATE financial_institution fi\n"
+        "JOIN (\n"
+        "    SELECT x.id, x.candidate,\n"
+        "           ROW_NUMBER() OVER (\n"
+        "               PARTITION BY x.candidate\n"
+        "               ORDER BY x.is_rule, x.id) AS rn\n"
+        "    FROM (\n"
+        "        SELECT fi2.id,\n"
+        "               REGEXP_REPLACE(\n"
+        "                   LEFT(REGEXP_REPLACE(LOWER(TRIM(fi2.name_en)), '[^0-9a-z]+', '-'), 100),\n"
+        "                   '-+$', '') AS candidate,\n"
+        "               1 AS is_rule\n"
+        "        FROM financial_institution fi2\n"
+        "        WHERE fi2.slug IS NULL\n"
+        "          AND fi2.country_id = @de_id\n"
+        "          AND fi2.name_en IS NOT NULL AND fi2.name_en <> ''\n"
+        "        UNION ALL\n"
+        "        SELECT id, slug, 0 AS is_rule\n"
+        "        FROM financial_institution\n"
+        "        WHERE slug IS NOT NULL\n"
+        "    ) x\n"
+        "    WHERE x.candidate IS NOT NULL AND x.candidate <> ''\n"
+        ") ranked ON ranked.id = fi.id\n"
+        "SET fi.slug = CASE\n"
+        "    WHEN ranked.rn = 1 THEN ranked.candidate\n"
+        "    ELSE CONCAT(LEFT(ranked.candidate, 120), '-', ranked.id)\n"
+        "END;\n"
+    )
+
+    static_slugs = sorted(website_static_slugs())
+    if static_slugs:
+        reserved = ", ".join(f"'{slug}'" for slug in static_slugs)
+        parts.append(
+            "\n"
+            "-- Website slug contract: never steal a published static slug.\n"
+            "UPDATE financial_institution\n"
+            "SET slug = CONCAT(LEFT(slug, 120), '-', id)\n"
+            "WHERE country_id = @de_id\n"
+            f"  AND slug IN ({reserved});\n"
+        )
+
+    # The two static DE pages fold by name and re-query the live API by their
+    # static slug, so the directory rows must carry it (guard ran first).
+    # Reverse yield keeps the fold possible if another country ever occupies
+    # one of these slugs (IFSC production-import lesson).
+    parts.append(
+        "\n"
+        "-- Static slug contract (deutsche-bank / commerzbank), idempotent.\n"
+        "UPDATE financial_institution\n"
+        "SET slug = CONCAT(LEFT(slug, 120), '-', id)\n"
+        "WHERE country_id <> @de_id AND slug IN ('deutsche-bank', 'commerzbank');\n"
+        "UPDATE financial_institution SET slug = 'deutsche-bank'\n"
+        "WHERE country_id = @de_id AND name_en = 'Deutsche Bank';\n"
+        "UPDATE financial_institution SET slug = 'commerzbank'\n"
+        "WHERE country_id = @de_id AND name_en = 'Commerzbank';\n"
+        "\n"
+        "-- Verification counts.\n"
+        "SELECT 'DE institutions' AS metric, COUNT(*) AS n FROM financial_institution\n"
+        "WHERE country_id = @de_id\n"
+        "UNION ALL\n"
+        "SELECT 'DE branches', COUNT(*) FROM bank_branch bb\n"
+        "JOIN financial_institution fi ON fi.id = bb.institution_id WHERE fi.country_id = @de_id\n"
+        "UNION ALL\n"
+        "SELECT 'DE BLZ identifiers', COUNT(*) FROM bank_identifier\n"
+        "WHERE identifier_type = 'BANK_CODE' AND country_code = 'DE'\n"
+        "UNION ALL\n"
+        "SELECT 'DE SWIFT identifiers', COUNT(*) FROM bank_identifier\n"
+        "WHERE identifier_type = 'SWIFT' AND country_code = 'DE';\n"
+    )
+    return "".join(parts)
 
 
 def main() -> None:
@@ -257,6 +489,8 @@ def main() -> None:
 
     print(f"records: {len(records)}  primary BLZ: {len(primary)}  "
           f"with BIC: {len(bic_rows)}  unique BIC: {len(directory)}")
+    print(f"institutions: {len({r['name'] for r in primary})}  "
+          f"branches: {len({(r['name'], r['city'] or r['name']) for r in primary})}")
     print(f"SQL: {out}")
     print(f"web index: {web_data}")
     print("sample:", [(r['blz'], r['name'], r['city'], r['bic'])

@@ -58,6 +58,7 @@ COUNTRY_CONFIG = {
     "IE": {"identifier_type": "SORT_CODE", "source_id": "src-pay-uk"},
     "IN": {"identifier_type": "IFSC", "source_id": "src-rbi-ifsc"},
     "US": {"identifier_type": "ABA_ROUTING", "source_id": "src-aba-registrar"},
+    "DE": {"identifier_type": "BANK_CODE", "source_id": "src-bundesbank-blz"},
 }
 
 # Identifier family -> top-banks file stem and source attribution.
@@ -82,6 +83,7 @@ STATIC_SLUGS = {
            "agricultural-bank-of-china", "bank-of-communications",
            "china-merchants-bank", "psbc"},
     "IN": {"state-bank-of-india", "hdfc-bank", "icici-bank", "axis-bank"},
+    "DE": {"deutsche-bank", "commerzbank"},
 }
 
 TOP_SNAPSHOTS_PER_COUNTRY = 3
@@ -445,8 +447,8 @@ def write_family_top(generated_dir: Path, family: str, candidates: list[dict]) -
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--countries", default=os.environ.get("SNAPSHOT_COUNTRIES", "AU,CN,GB,IE,IN,US"),
-                        help="comma-separated ISO2 list (default AU,CN,GB,IE,IN,US)")
+    parser.add_argument("--countries", default=os.environ.get("SNAPSHOT_COUNTRIES", "AU,CN,GB,IE,IN,US,DE"),
+                        help="comma-separated ISO2 list (default AU,CN,GB,IE,IN,US,DE)")
     parser.add_argument("--host", default=os.environ.get("MYSQL_HOST", "127.0.0.1"))
     parser.add_argument("--port", default=os.environ.get("MYSQL_PORT", "3307"))
     parser.add_argument("--user", default=os.environ.get("MYSQL_USER", "fincode"))
@@ -474,8 +476,11 @@ def main() -> None:
     print(f"branch files kept under {branch_dir}")
 
     # Routing numbers are not attached to bank_branch rows; rank them from
-    # their own directory table instead of the per-country candidates.
-    family_candidates["ABA_ROUTING"] = export_routing_top(args)
+    # their own directory table instead of the per-country candidates. Only
+    # when US is part of the run: a partial run against a DB without the US
+    # import must not blank the committed routing top-banks file.
+    if "US" in countries:
+        family_candidates["ABA_ROUTING"] = export_routing_top(args)
     for family, candidates in family_candidates.items():
         if family in FAMILY_FILES:
             write_family_top(generated_dir, family, candidates)

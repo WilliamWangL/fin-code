@@ -1,5 +1,6 @@
 import auIndex from "./generated/au-institutions.json";
 import cnIndex from "./generated/cn-institutions.json";
+import deIndex from "./generated/de-institutions.json";
 import gbIndex from "./generated/gb-institutions.json";
 import ieIndex from "./generated/ie-institutions.json";
 import inIndex from "./generated/in-institutions.json";
@@ -48,6 +49,7 @@ export interface DirectoryIndexRow {
 const generated = [
   ...(gbIndex as DirectoryIndexRow[]),
   ...(ieIndex as DirectoryIndexRow[]),
+  ...(deIndex as DirectoryIndexRow[]),
   ...(auIndex as DirectoryIndexRow[]),
   ...(cnIndex as DirectoryIndexRow[]),
   ...(inIndex as DirectoryIndexRow[]),

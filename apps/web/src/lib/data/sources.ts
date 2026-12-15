@@ -69,6 +69,15 @@ export const dataSources: DataSource[] = [
     retrievedAt: "2026-08-15",
   },
   {
+    id: "src-bundesbank-blz",
+    name: "German Bankleitzahlen (BLZ file)",
+    sourceType: "OFFICIAL",
+    provider: "Deutsche Bundesbank",
+    url: "https://www.bundesbank.de/de/aufgaben/unbarer-zahlungsverkehr/serviceangebot/bankleitzahlen/bankleitzahlen-602638",
+    license: "Bundesbank bank sort code file terms (public version, non-binding)",
+    retrievedAt: "2026-12-14",
+  },
+  {
     id: "src-bank-website",
     name: "Institution official website",
     sourceType: "BANK",
