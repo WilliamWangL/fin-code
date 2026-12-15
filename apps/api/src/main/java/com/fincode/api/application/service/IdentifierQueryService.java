@@ -10,6 +10,7 @@ import com.fincode.api.domain.model.Country;
 import com.fincode.api.domain.model.DataSource;
 import com.fincode.api.domain.model.FinancialInstitution;
 import com.fincode.api.domain.repository.BankBinDirectoryRepository;
+import com.fincode.api.domain.repository.BankBlzDirectoryRepository;
 import com.fincode.api.domain.repository.BankBranchRepository;
 import com.fincode.api.domain.repository.BankIdentifierRepository;
 import com.fincode.api.domain.repository.BankRoutingDirectoryRepository;
@@ -23,6 +24,7 @@ import com.fincode.api.domain.service.ResolvedIdentifier;
 import com.fincode.api.domain.service.RoutingValidator;
 import com.fincode.api.domain.service.SwiftValidator;
 import com.fincode.api.dto.IdentifierDtos.BinData;
+import com.fincode.api.dto.IdentifierDtos.BlzData;
 import com.fincode.api.dto.IdentifierDtos.BsbData;
 import com.fincode.api.dto.IdentifierDtos.CnapsData;
 import com.fincode.api.dto.IdentifierDtos.IfscData;
@@ -57,6 +59,7 @@ public class IdentifierQueryService {
     private final BankSwiftCodeDirectoryRepository swiftDirectoryRepository;
     private final BankRoutingDirectoryRepository routingDirectoryRepository;
     private final BankBinDirectoryRepository binDirectoryRepository;
+    private final BankBlzDirectoryRepository blzDirectoryRepository;
     private final ResponseCache responseCache;
     private final BankDirectoryEnrichmentService directoryEnrichmentService;
     private final SortCodeEnrichmentService sortCodeEnrichmentService;
@@ -69,6 +72,7 @@ public class IdentifierQueryService {
                                   BankSwiftCodeDirectoryRepository swiftDirectoryRepository,
                                   BankRoutingDirectoryRepository routingDirectoryRepository,
                                   BankBinDirectoryRepository binDirectoryRepository,
+                                  BankBlzDirectoryRepository blzDirectoryRepository,
                                   ResponseCache responseCache,
                                   BankDirectoryEnrichmentService directoryEnrichmentService,
                                   SortCodeEnrichmentService sortCodeEnrichmentService) {
@@ -80,6 +84,7 @@ public class IdentifierQueryService {
         this.swiftDirectoryRepository = swiftDirectoryRepository;
         this.routingDirectoryRepository = routingDirectoryRepository;
         this.binDirectoryRepository = binDirectoryRepository;
+        this.blzDirectoryRepository = blzDirectoryRepository;
         this.responseCache = responseCache;
         this.directoryEnrichmentService = directoryEnrichmentService;
         this.sortCodeEnrichmentService = sortCodeEnrichmentService;
@@ -153,6 +158,18 @@ public class IdentifierQueryService {
                         // Local miss: ask the external provider and persist the hit.
                         .or(() -> directoryEnrichmentService.lookupAndPersistBin(value))
                         .map(IdentifierMapper::toBinData)
+                        .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND)));
+    }
+
+    /** German Bankleitzahl: official Bundesbank directory only, no external fallback. */
+    public BlzData findBlz(String code) {
+        String value = IdentifierNormalizer.normalize(code);
+        if (value == null || !value.matches("\\d{8}")) {
+            throw new ApiException(ErrorCode.INVALID_BLZ);
+        }
+        return cached(IdentifierType.BANK_CODE, value, BlzData.class,
+                () -> blzDirectoryRepository.findByBlz(value)
+                        .map(IdentifierMapper::toBlzData)
                         .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND)));
     }
 

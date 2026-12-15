@@ -11,6 +11,7 @@ const STATIC_PATHS = [
   { path: "/", priority: 1.0, changefreq: "daily" as const },
   { path: "/iban-checker", priority: 0.9, changefreq: "weekly" as const },
   { path: "/swift-codes", priority: 0.9, changefreq: "weekly" as const },
+  { path: "/blz", priority: 0.9, changefreq: "weekly" as const },
   { path: "/routing-numbers", priority: 0.9, changefreq: "weekly" as const },
   { path: "/sort-codes", priority: 0.9, changefreq: "weekly" as const },
   { path: "/bsb", priority: 0.9, changefreq: "weekly" as const },

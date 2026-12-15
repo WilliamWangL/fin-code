@@ -36,6 +36,10 @@ interface LookupPayload {
   bsb?: string;
   ifsc?: string;
   cnaps?: string;
+  blz?: string;
+  /** Accompanying BIC, returned by the BLZ lookup only. */
+  bic?: string | null;
+  postal_code?: string | null;
   /** Indian branch clearing code, returned by the IFSC lookup only. */
   micr?: string | null;
   checksum_valid?: boolean;
@@ -139,6 +143,10 @@ export function IdentifierLookup({ type }: { type: LookupType }) {
       rows.push({ label: t("lookupMicrLabel"), value: data.micr ?? null });
     }
     rows.push({ label: t("lookupCityLabel"), value: data.city ?? null });
+    if (type === "BLZ") {
+      rows.push({ label: t("lookupPostalCodeLabel"), value: data.postal_code ?? null });
+      rows.push({ label: t("lookupBicLabel"), value: data.bic ?? null });
+    }
     if (type === "ABA_ROUTING" || type === "BSB") {
       rows.push({ label: t("lookupStateLabel"), value: data.state ?? null });
     }

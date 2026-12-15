@@ -40,6 +40,11 @@ public final class IdentifierDtos {
                             String status, SourceInfo source) {
     }
 
+    /** German Bankleitzahl lookup payload (V20); bic is null when the Bundesbank file omits it. */
+    public record BlzData(String blz, BankSummary bank, String city, String postalCode, String bic,
+                          String status, SourceInfo source) {
+    }
+
     /** Card BIN/IIN lookup payload; field names mirror the provider's response. */
     public record BinData(String bin, String countryIso2, Boolean isEu, Boolean isEea, Boolean isSepa,
                           String country, String brand, String type, List<String> categories, String issuer,

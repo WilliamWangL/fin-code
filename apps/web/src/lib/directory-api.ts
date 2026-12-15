@@ -162,6 +162,25 @@ export async function fetchSwift(code: string): Promise<ApiSwiftData | null> {
   return envelope?.data ?? null;
 }
 
+export interface ApiBlzData {
+  blz: string;
+  bank: ApiBankSummary;
+  city?: string | null;
+  postal_code?: string | null;
+  /** Accompanying BIC from the Bundesbank file; null when the source omits it. */
+  bic?: string | null;
+  status?: string;
+  source?: ApiSourceInfo;
+}
+
+/** Live German Bankleitzahl lookup; null when unknown or unreachable. */
+export async function fetchBlz(code: string): Promise<ApiBlzData | null> {
+  const envelope = await apiFetch<ApiEnvelope<ApiBlzData>>(
+    `/v1/blz/${encodeURIComponent(code)}`,
+  );
+  return envelope?.data ?? null;
+}
+
 export interface ApiRoutingData {
   routing_number: string;
   checksum_valid?: boolean;

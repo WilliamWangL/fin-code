@@ -17,6 +17,7 @@ import com.fincode.api.domain.enums.InstitutionType;
 import com.fincode.api.domain.enums.Plan;
 import com.fincode.api.domain.model.ApiKey;
 import com.fincode.api.domain.model.BankBinDirectory;
+import com.fincode.api.domain.model.BankBlzDirectory;
 import com.fincode.api.domain.model.BankBranch;
 import com.fincode.api.domain.model.BankIdentifier;
 import com.fincode.api.domain.model.BankRoutingDirectory;
@@ -27,6 +28,7 @@ import com.fincode.api.domain.model.IbanBankCodeMap;
 import com.fincode.api.domain.model.IbanCountryFormat;
 import com.fincode.api.domain.repository.ApiKeyRepository;
 import com.fincode.api.domain.repository.BankBinDirectoryRepository;
+import com.fincode.api.domain.repository.BankBlzDirectoryRepository;
 import com.fincode.api.domain.repository.BankBranchRepository;
 import com.fincode.api.domain.repository.BankIdentifierRepository;
 import com.fincode.api.domain.repository.BankRoutingDirectoryRepository;
@@ -82,6 +84,9 @@ class ApiContractTest {
 
     @Autowired
     private BankSwiftCodeDirectoryRepository swiftDirectoryRepository;
+
+    @Autowired
+    private BankBlzDirectoryRepository blzDirectoryRepository;
 
     /** External directory enrichment is mocked so tests never call real providers. */
     @MockitoBean
@@ -194,6 +199,7 @@ class ApiContractTest {
         saveSwiftDirectoryRow("ICBKCNBJ", "Industrial and Commercial Bank of China", "Beijing", "CN");
         saveIbanBankCodeMap("DE", "20070000", "DEUTDEHH");
         saveSwiftDirectoryRow("DEUTDEHH", "DEUTSCHE BANK AG", "Hamburg", "DE");
+        saveBlzDirectoryRow("37040044", "Commerzbank", "Köln", "50667", "COBADEFFXXX", "DE");
         saveRoutingDirectoryRow("021000021", "JPMorgan Chase Bank, N.A.", "New York", "NY");
         saveBinDirectoryRow("424242", "Visa", "debit", "basic,classic", "Test Issuer Bank",
                 "United States", "US");
@@ -581,16 +587,42 @@ class ApiContractTest {
         mockMvc.perform(get("/v1/ifsc/SBIN0001234"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.ifsc").value("SBIN0001234"));
+        mockMvc.perform(get("/v1/blz/37040044"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.blz").value("37040044"));
 
         // The anonymous bucket is 10 lookups per minute per IP; this test
         // exhausts it, so it must stay the only anonymous caller in the suite.
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 1; i++) {
             mockMvc.perform(get("/v1/swift/ICBKCNBJ"))
                     .andExpect(status().isOk());
         }
         mockMvc.perform(get("/v1/swift/ICBKCNBJ"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
+    }
+
+    @Test
+    void blzLookupReturnsBundesbankDirectoryRow() throws Exception {
+        mockMvc.perform(get("/v1/blz/37040044").header(HttpHeaders.AUTHORIZATION, bearer(enterpriseKey)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.blz").value("37040044"))
+                .andExpect(jsonPath("$.data.bank.name_en").value("Commerzbank"))
+                .andExpect(jsonPath("$.data.bank.country").value("DE"))
+                .andExpect(jsonPath("$.data.city").value("Köln"))
+                .andExpect(jsonPath("$.data.postal_code").value("50667"))
+                .andExpect(jsonPath("$.data.bic").value("COBADEFFXXX"))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
+    void blzLookupValidatesFormatAndPresence() throws Exception {
+        mockMvc.perform(get("/v1/blz/12345").header(HttpHeaders.AUTHORIZATION, bearer(enterpriseKey)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("INVALID_BLZ"));
+        mockMvc.perform(get("/v1/blz/99999999").header(HttpHeaders.AUTHORIZATION, bearer(enterpriseKey)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 
     @Test
@@ -916,6 +948,18 @@ class ApiContractTest {
         row.setCity(city);
         row.setCountryCode(countryCode);
         swiftDirectoryRepository.save(row);
+    }
+
+    private void saveBlzDirectoryRow(String blz, String bankName, String city, String postalCode,
+                                     String bic, String countryCode) {
+        BankBlzDirectory row = new BankBlzDirectory();
+        row.setBlz(blz);
+        row.setBankName(bankName);
+        row.setCity(city);
+        row.setPostalCode(postalCode);
+        row.setBic(bic);
+        row.setCountryCode(countryCode);
+        blzDirectoryRepository.save(row);
     }
 
     private void saveIbanBankCodeMap(String countryCode, String bankCode, String swiftCode) {

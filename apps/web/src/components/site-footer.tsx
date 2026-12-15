@@ -13,6 +13,7 @@ export async function SiteFooter() {
       links: [
         { label: t("nav.ibanValidator"), href: "/iban-checker" },
         { label: t("nav.swiftLookup"), href: "/swift-codes" },
+        { label: t("nav.blzLookup"), href: "/blz" },
         { label: t("nav.routingLookup"), href: "/routing-numbers" },
         { label: t("nav.sortCodeLookup"), href: "/sort-codes" },
         { label: t("nav.bsbLookup"), href: "/bsb" },
