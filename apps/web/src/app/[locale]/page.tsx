@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 const TOOLS = [
   { href: "/iban-checker", icon: Banknote, key: "ibanValidator" },
   { href: "/swift-codes", icon: Network, key: "swiftLookup" },
+  { href: "/blz", icon: Landmark, key: "blzLookup" },
   { href: "/routing-numbers", icon: Hash, key: "routingLookup" },
   { href: "/sort-codes", icon: Hash, key: "sortCodeLookup" },
   { href: "/bsb", icon: MapPin, key: "bsbLookup" },

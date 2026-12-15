@@ -1,6 +1,7 @@
 package com.fincode.api.mapper;
 
 import com.fincode.api.domain.model.BankBinDirectory;
+import com.fincode.api.domain.model.BankBlzDirectory;
 import com.fincode.api.domain.model.BankBranch;
 import com.fincode.api.domain.model.BankRoutingDirectory;
 import com.fincode.api.domain.model.BankSwiftCodeDirectory;
@@ -13,6 +14,7 @@ import com.fincode.api.dto.BankDtos.BranchData;
 import com.fincode.api.dto.CommonDtos.BankSummary;
 import com.fincode.api.dto.CommonDtos.SourceInfo;
 import com.fincode.api.dto.IdentifierDtos.BinData;
+import com.fincode.api.dto.IdentifierDtos.BlzData;
 import com.fincode.api.dto.IdentifierDtos.BsbData;
 import com.fincode.api.dto.IdentifierDtos.CnapsData;
 import com.fincode.api.dto.IdentifierDtos.IfscData;
@@ -99,6 +101,18 @@ public final class IdentifierMapper {
                 format,
                 directorySummary(row.getBankName(), row.getCountryCode()),
                 row.getCity(),
+                "ACTIVE",
+                null);
+    }
+
+    /** Bundesbank BLZ directory rows are official and treated as active. */
+    public static BlzData toBlzData(BankBlzDirectory row) {
+        return new BlzData(
+                row.getBlz(),
+                directorySummary(row.getBankName(), row.getCountryCode()),
+                row.getCity(),
+                row.getPostalCode(),
+                row.getBic(),
                 "ACTIVE",
                 null);
     }

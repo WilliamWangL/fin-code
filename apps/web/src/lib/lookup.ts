@@ -8,7 +8,7 @@
  *
  * Kept free of data imports: this module is pulled into a client component.
  */
-export type LookupType = "SWIFT" | "ABA_ROUTING" | "SORT_CODE" | "BSB" | "IFSC" | "CNAPS";
+export type LookupType = "SWIFT" | "ABA_ROUTING" | "SORT_CODE" | "BSB" | "IFSC" | "CNAPS" | "BLZ";
 
 export interface LookupTypeConfig {
   /** Path segment of the public API endpoint, e.g. "sort-code" for /v1/sort-code. */
@@ -89,5 +89,15 @@ export const lookupConfigs: Record<LookupType, LookupTypeConfig> = {
     placeholder: "102100099996",
     inputMode: "numeric",
     valueKey: "cnaps",
+  },
+  BLZ: {
+    endpoint: "blz",
+    messageKey: "blz",
+    basePath: "/blz",
+    pattern: /^\d{8}$/,
+    normalize: digits,
+    placeholder: "37040044",
+    inputMode: "numeric",
+    valueKey: "blz",
   },
 };

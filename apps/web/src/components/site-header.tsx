@@ -31,6 +31,7 @@ function buildNavGroups(nav: ReturnType<typeof useTranslations>): NavGroup[] {
       children: [
         { label: nav("ibanValidator"), href: "/iban-checker" },
         { label: nav("swiftLookup"), href: "/swift-codes" },
+        { label: nav("blzLookup"), href: "/blz" },
         { label: nav("routingLookup"), href: "/routing-numbers" },
         { label: nav("sortCodeLookup"), href: "/sort-codes" },
         { label: nav("bsbLookup"), href: "/bsb" },
